@@ -540,17 +540,37 @@
       const savingKeys = ['ISK / fonder', 'Buffert'];
       const knownKeys = new Set([...incomeKeys, ...housingKeys, ...foodStoreKeys, ...foodTakeawayKeys, ...savingKeys]);
 
-      const sumKeys = (obj, keys) => keys.reduce((acc, k) => acc + sumSeries(obj[k], monthKey), 0);
+      const norm = s => String(s || '').trim().toLowerCase();
+      const matchCategory = (categoryName, targets) => {
+        const c = norm(categoryName);
+        if (targets.some(t => norm(t) === c)) return true;
+        if (targets === incomeKeys) return c.startsWith('lön') || c.includes('bonus') || c.includes('inkomst');
+        if (targets === housingKeys) return c.startsWith('hyra') || c === 'el' || c.startsWith('el ') || c.includes('vatten') || c.includes('sophämtning') || c.includes('hemförsäkring') || c.includes('boende');
+        if (targets === foodStoreKeys) return c.includes('mat & dagligvaror') || c.includes('livsmedel') || c.includes('ica');
+        if (targets === foodTakeawayKeys) return c.includes('hämtmat') || c.includes('foodora') || c.includes('wolt');
+        if (targets === savingKeys) return c.includes('isk') || c.includes('fond') || c.includes('buffert') || c.includes('sparande');
+        return false;
+      };
 
-      const income = sumKeys(priv, incomeKeys);
-      const housing = sumKeys(priv, housingKeys);
-      const foodStore = sumKeys(priv, foodStoreKeys);
-      const foodTakeaway = sumKeys(priv, foodTakeawayKeys);
-      const saving = sumKeys(priv, savingKeys);
+      const sumMatching = (obj, targets) => Object.entries(obj).reduce((acc, [k, arr]) => {
+        if (isProtectedLabel(k)) return acc;
+        return matchCategory(k, targets) ? acc + sumSeries(arr, monthKey) : acc;
+      }, 0);
+
+      const income = sumMatching(priv, incomeKeys);
+      const housing = sumMatching(priv, housingKeys);
+      const foodStore = sumMatching(priv, foodStoreKeys);
+      const foodTakeaway = sumMatching(priv, foodTakeawayKeys);
+      const saving = sumMatching(priv, savingKeys);
 
       let extraPriv = 0;
       Object.entries(priv).forEach(([k, arr]) => {
-        if (!knownKeys.has(k) && !isProtectedLabel(k)) {
+        if (!knownKeys.has(k) && !isProtectedLabel(k) &&
+            !matchCategory(k, incomeKeys) &&
+            !matchCategory(k, housingKeys) &&
+            !matchCategory(k, foodStoreKeys) &&
+            !matchCategory(k, foodTakeawayKeys) &&
+            !matchCategory(k, savingKeys)) {
           extraPriv += sumSeries(arr, monthKey);
         }
       });
