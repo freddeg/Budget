@@ -372,11 +372,52 @@
   <script>
     const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'Maj', 'Jun', 'Jul', 'Aug', 'Sep', 'Okt', 'Nov', 'Dec'];
     const PRIV_SECTIONS = {
-      inkomster: { title: 'Inkomster', items: ['Lön', 'Bonus / övrigt'] },
-      boende: { title: 'Boende & räkningar', items: ['Hyra / avgift', 'El', 'Vatten & sophämtning', 'Hemförsäkring'] },
-      vardag: { title: 'Vardagsutgifter', items: ['Mat & dagligvaror', 'Hämtmat (Foodora / Wolt)', 'Övriga inköp'] },
-      sparande: { title: 'Sparande', items: ['ISK / fonder', 'Buffert'] }
+      inkomster: {
+        title: 'Inkomster',
+        items: ['Lön', 'Lön (netto)', 'Bonus / övrigt', 'Övriga inkomster']
+      },
+      boende: {
+        title: 'Boende & räkningar',
+        items: [
+          'Hyra / avgift',
+          'Hyra',
+          'Boendekostnad',
+          'El',
+          'El (nät & handel)',
+          'Vatten & sophämtning',
+          'Vatten',
+          'Hemförsäkring'
+        ]
+      },
+      vardag: {
+        title: 'Vardagsutgifter',
+        items: [
+          'Mat & dagligvaror',
+          'Mat (ICA/Coop)',
+          'Hämtmat (Foodora / Wolt)',
+          'Hämtmat',
+          'Övriga inköp',
+          'Kläder & skor',
+          'Nöje & fritid'
+        ]
+      },
+      sparande: {
+        title: 'Sparande',
+        items: ['ISK / fonder', 'Buffert', 'Månadssparande']
+      }
     };
+
+    function findSectionKeyForCategory(categoryName) {
+      const c = String(categoryName || '').trim().toLowerCase();
+      for (const [secKey, sec] of Object.entries(PRIV_SECTIONS)) {
+        if (sec.items.some(item => item.toLowerCase() === c)) return secKey;
+      }
+      if (c.startsWith('lön') || c.includes('bonus') || c.includes('inkomst')) return 'inkomster';
+      if (c.startsWith('hyra') || c === 'el' || c.startsWith('el ') || c.includes('vatten') || c.includes('sophämtning') || c.includes('hemförsäkring') || c.includes('boende')) return 'boende';
+      if (c.includes('isk') || c.includes('fond') || c.includes('buffert') || c.includes('sparande')) return 'sparande';
+      if (c.includes('mat') || c.includes('hämtmat') || c.includes('foodora') || c.includes('wolt') || c.includes('inköp') || c.includes('kläder') || c.includes('nöje')) return 'vardag';
+      return null;
+    }
 
     const DEFAULT_DATA = {
       '2026': {
@@ -725,22 +766,48 @@
     function renderPrivateTab() {
       const priv = (appData[selectedYear] && appData[selectedYear].Privatekonomi) || {};
       const container = document.getElementById('privateSections');
-      const assigned = new Set();
+      const grouped = { inkomster: [], boende: [], vardag: [], sparande: [] };
+      const extraKeys = [];
+
+      Object.keys(priv).forEach(k => {
+        if (isProtectedLabel(k)) return;
+        const secKey = findSectionKeyForCategory(k);
+        if (secKey && grouped[secKey]) {
+          grouped[secKey].push(k);
+        } else {
+          extraKeys.push(k);
+        }
+      });
+
+      const orderItems = (secKey, keys) => {
+        const preferred = PRIV_SECTIONS[secKey].items.map(s => s.toLowerCase());
+        return keys.sort((a, b) => {
+          const ia = preferred.indexOf(a.trim().toLowerCase());
+          const ib = preferred.indexOf(b.trim().toLowerCase());
+          if (ia !== -1 && ib !== -1) return ia - ib;
+          if (ia !== -1) return -1;
+          if (ib !== -1) return 1;
+          return a.localeCompare(b, 'sv');
+        });
+      };
 
       const html = Object.entries(PRIV_SECTIONS).map(([secKey, sec]) => {
-        const items = sec.items.filter(k => Object.prototype.hasOwnProperty.call(priv, k));
-        items.forEach(k => assigned.add(k));
+        const items = orderItems(secKey, grouped[secKey]);
         return `
           <div class="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden">
-            <div class="px-4 py-2.5 bg-slate-800/60 text-xs font-semibold text-slate-300 uppercase tracking-wider">${sec.title}</div>
+            <div class="px-4 py-2.5 bg-slate-800/60 text-xs font-semibold text-slate-300 uppercase tracking-wider flex items-center justify-between">
+              <span>${sec.title}</span>
+              <button onclick="openAddRowModalForSection('Privatekonomi', '${secKey}')" title="Lägg till rad i ${sec.title}" class="text-slate-400 hover:text-sky-400 transition">
+                <span class="material-icons-round text-base">add</span>
+              </button>
+            </div>
             <div class="divide-y divide-slate-800">
-              ${items.map(k => rowHtml('Privatekonomi', k, priv[k])).join('')}
+              ${items.length ? items.map(k => rowHtml('Privatekonomi', k, priv[k])).join('') : '<div class="px-4 py-3 text-xs text-slate-500">Inga rader i denna sektion</div>'}
             </div>
           </div>
         `;
       });
 
-      const extraKeys = Object.keys(priv).filter(k => !assigned.has(k) && !isProtectedLabel(k));
       if (extraKeys.length > 0) {
         html.push(`
           <div class="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden">
@@ -753,6 +820,14 @@
       }
 
       container.innerHTML = html.join('');
+    }
+
+    function openAddRowModalForSection(sheet, sectionKey) {
+      openAddRowModal(sheet);
+      const secSel = document.getElementById('newRowSection');
+      if (secSel && PRIV_SECTIONS[sectionKey]) {
+        secSel.value = sectionKey;
+      }
     }
 
     function renderSimpleSheet(sheetName, containerId) {
