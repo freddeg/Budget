@@ -21,12 +21,14 @@ const BUDGET_FOLDER_NAME = "Budget";
 const LEGACY_BUDGET_FOLDER_NAME = "buget";
 const EUR_TO_SEK_FALLBACK_RATE = 11.47; // Reservkurs om ECB/Frankfurter inte svarar
 const DEFAULT_PAYDAY_CUTOFF_DAY = 25;   // Poster fr.o.m. dag 25 bokförs på nästa månad (1 = kalendermånad)
-const DEFAULT_EARLY_DEC_PAYDAY = true;  // Decemberlön (senast 23 dec / sista vardagen före jul) → Jan nästa år
+const DEFAULT_EARLY_DEC_PAYDAY = true;  // Tidig brytdag i december (både utgifter och lön → Jan nästa år)
+const DEFAULT_DEC_CUTOFF_DAY = 22;      // Dag i december då januaris budgetmånad börjar (t.ex. 22 dec)
 
 const API_TOKEN_PROP_KEY = "PRIVATEKONOMI_API_TOKEN";
 const PROCESSED_MSG_IDS_PROP_KEY = "PRIVATEKONOMI_PROCESSED_GMAIL_IDS";
 const PAYDAY_CUTOFF_PROP_KEY = "PRIVATEKONOMI_PAYDAY_CUTOFF";
 const EARLY_DEC_PAYDAY_PROP_KEY = "PRIVATEKONOMI_EARLY_DEC_PAYDAY";
+const DEC_CUTOFF_PROP_KEY = "PRIVATEKONOMI_DEC_CUTOFF_DAY";
 const MAX_STORED_MSG_IDS = 500;
 
 // ============================================================================
@@ -85,35 +87,52 @@ function getPaydaySettings() {
   const props = PropertiesService.getScriptProperties();
   const rawCutoff = props.getProperty(PAYDAY_CUTOFF_PROP_KEY);
   const rawEarlyDec = props.getProperty(EARLY_DEC_PAYDAY_PROP_KEY);
+  const rawDecCutoff = props.getProperty(DEC_CUTOFF_PROP_KEY);
   const parsedCutoff = Number(rawCutoff);
+  const parsedDecCutoff = Number(rawDecCutoff);
   const cutoffDay = (rawCutoff !== null && !isNaN(parsedCutoff) && parsedCutoff >= 1 && parsedCutoff <= 28)
     ? Math.floor(parsedCutoff)
     : DEFAULT_PAYDAY_CUTOFF_DAY;
   const earlyDecPayday = rawEarlyDec === null ? DEFAULT_EARLY_DEC_PAYDAY : (rawEarlyDec === "true");
-  return { cutoffDay, earlyDecPayday };
+  const decCutoffDay = (rawDecCutoff !== null && !isNaN(parsedDecCutoff) && parsedDecCutoff >= 1 && parsedDecCutoff <= 28)
+    ? Math.floor(parsedDecCutoff)
+    : DEFAULT_DEC_CUTOFF_DAY;
+  return { cutoffDay, earlyDecPayday, decCutoffDay };
 }
 
-function savePaydaySettings(cutoffDay, earlyDecPayday) {
+function savePaydaySettings(cutoffDay, earlyDecPayday, decCutoffDay) {
   const props = PropertiesService.getScriptProperties();
   const cleanCutoff = Math.min(28, Math.max(1, Math.floor(Number(cutoffDay) || DEFAULT_PAYDAY_CUTOFF_DAY)));
   const cleanEarly = earlyDecPayday !== false;
+  const cleanDecCutoff = Math.min(28, Math.max(1, Math.floor(Number(decCutoffDay) || DEFAULT_DEC_CUTOFF_DAY)));
   props.setProperty(PAYDAY_CUTOFF_PROP_KEY, String(cleanCutoff));
   props.setProperty(EARLY_DEC_PAYDAY_PROP_KEY, String(cleanEarly));
-  return { cutoffDay: cleanCutoff, earlyDecPayday: cleanEarly };
+  props.setProperty(DEC_CUTOFF_PROP_KEY, String(cleanDecCutoff));
+  return { cutoffDay: cleanCutoff, earlyDecPayday: cleanEarly, decCutoffDay: cleanDecCutoff };
 }
 
 /**
  * Returnerar effektiv brytdag för en given månad.
- * - Utgifter: fast brytdag (t.ex. 25 → dag 25–31 bokförs på nästa månad).
- * - Lön/inkomst: tar hänsyn till helger (fredag före helg) samt tidigarelagd decemberlön (senast 23 dec).
+ * - December (om tidig decemberbrytning är på): gäller ALLA poster (både utgifter och lön)
+ *   från decCutoffDay (t.ex. 22 dec, eller fredagen innan om helg) → Januari nästa år.
+ * - Jan–Nov: utgifter bryter på cutoffDay (t.ex. 25), lön tar även hänsyn till helg (fre 23/24).
  */
 function getEffectiveCutoffDay(year, monthIndex, settings, isSalary) {
   const cfg = settings || getPaydaySettings();
   if (cfg.cutoffDay <= 1) return 99;
+
+  if (monthIndex === 11 && cfg.earlyDecPayday) {
+    let day = Math.min(cfg.cutoffDay, cfg.decCutoffDay || DEFAULT_DEC_CUTOFF_DAY);
+    const dow = new Date(year, 11, day).getDay(); // 0=sön, 6=lör
+    if (dow === 6) day -= 1;
+    else if (dow === 0) day -= 2;
+    return day;
+  }
+
   if (!isSalary) return cfg.cutoffDay;
 
-  let day = (monthIndex === 11 && cfg.earlyDecPayday) ? Math.min(cfg.cutoffDay, 23) : cfg.cutoffDay;
-  const dow = new Date(year, monthIndex, day).getDay(); // 0=sön, 6=lör
+  let day = cfg.cutoffDay;
+  const dow = new Date(year, monthIndex, day).getDay();
   if (dow === 6) day -= 1;
   else if (dow === 0) day -= 2;
   return day;
@@ -186,6 +205,7 @@ function doGet(e) {
       eurRate: getEurToSekRate(),
       paydayCutoffDay: paydaySettings.cutoffDay,
       earlyDecPayday: paydaySettings.earlyDecPayday,
+      decCutoffDay: paydaySettings.decCutoffDay,
       data: result
     });
   } catch (err) {
@@ -289,7 +309,7 @@ function doPost(e) {
     }
 
     if (action === "saveSettings") {
-      const saved = savePaydaySettings(payload.paydayCutoffDay, payload.earlyDecPayday);
+      const saved = savePaydaySettings(payload.paydayCutoffDay, payload.earlyDecPayday, payload.decCutoffDay);
       return jsonResponse({ status: "ok", action: "saveSettings", settings: saved });
     }
 
