@@ -3,7 +3,13 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Privatekonomi – Dashboard</title>
+  <meta name="theme-color" content="#0f172a" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Privatekonomi" />
+  <title>Privatekonomi – Budget & Dashboard</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230f172a'/%3E%3Cpath d='M16 22a4 4 0 0 1 4-4h24a4 4 0 0 1 4 4v20a4 4 0 0 1-4 4H20a4 4 0 0 1-4-4V22zm24 7a3 3 0 1 0 0 6h8v-6h-8z' fill='%2338bdf8'/%3E%3C/svg%3E" />
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -30,6 +36,8 @@
     body { background-color: #0f172a; color: #f8fafc; }
     .no-scrollbar::-webkit-scrollbar { display: none; }
     .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .spin-icon { animation: spin 1s linear infinite; }
   </style>
 </head>
 <body class="min-h-screen flex flex-col bg-slate-950 text-slate-100 antialiased">
@@ -39,19 +47,16 @@
       <div class="flex items-center gap-2 min-w-0">
         <span class="material-icons-round text-sky-400">account_balance_wallet</span>
         <span class="font-semibold text-sm sm:text-base truncate">Privatekonomi</span>
-        <span id="syncBadge" class="inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700">
+        <button id="syncBadge" onclick="handleSyncBadgeClick()" title="Klicka för synkstatus" class="inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700 transition hover:brightness-110">
           <span class="w-1.5 h-1.5 rounded-full bg-slate-400"></span>
           <span>Lokal</span>
-        </span>
+        </button>
       </div>
 
       <div class="flex items-center gap-1.5 sm:gap-2">
-        <select id="yearSelect" class="bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs sm:text-sm font-medium focus:outline-none focus:border-sky-400">
-          <option value="2026">2026</option>
-          <option value="2027">2027</option>
-        </select>
-        <button onclick="syncFromGoogleSheets()" title="Hämta data nu" class="p-2 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-sky-400 transition">
-          <span class="material-icons-round text-base">sync</span>
+        <select id="yearSelect" class="bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs sm:text-sm font-medium focus:outline-none focus:border-sky-400"></select>
+        <button id="syncBtn" onclick="syncFromGoogleSheets({ openSettingsIfMissing: true })" title="Synka med Google Sheets" class="p-2 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-sky-400 transition">
+          <span id="syncBtnIcon" class="material-icons-round text-base">sync</span>
         </button>
         <button onclick="openEntryModal()" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-sky-500 hover:bg-sky-400 text-slate-950 font-semibold text-xs sm:text-sm transition">
           <span class="material-icons-round text-base">add</span>
@@ -89,58 +94,101 @@
   </div>
 
   <!-- Huvudinnehåll -->
-  <main class="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 py-5 space-y-6">
+  <main class="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 py-5 pb-24 space-y-6">
     <!-- Översikt -->
     <section id="tab-overview" class="space-y-6">
-      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
         <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4">
           <div class="flex items-center justify-between text-slate-400 text-xs mb-2">
             <span>Inkomster</span>
             <span class="material-icons-round text-emerald-400 text-lg">payments</span>
           </div>
-          <div id="kpiIncome" class="text-2xl font-bold text-white">0 kr</div>
+          <div id="kpiIncome" class="text-xl sm:text-2xl font-bold text-white">0 kr</div>
           <div id="kpiIncomeSub" class="text-xs text-slate-400 mt-1">–</div>
+          <div id="kpiIncomeDelta" class="text-[11px] mt-1"></div>
         </div>
+
         <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4">
           <div class="flex items-center justify-between text-slate-400 text-xs mb-2">
             <span>Totala utgifter</span>
             <span class="material-icons-round text-sky-400 text-lg">shopping_bag</span>
           </div>
-          <div id="kpiExpenses" class="text-2xl font-bold text-white">0 kr</div>
+          <div id="kpiExpenses" class="text-xl sm:text-2xl font-bold text-white">0 kr</div>
           <div id="kpiExpensesSub" class="text-xs text-slate-400 mt-1">–</div>
+          <div id="kpiExpensesDelta" class="text-[11px] mt-1"></div>
         </div>
+
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4">
+          <div class="flex items-center justify-between text-slate-400 text-xs mb-2">
+            <span>Sparande & sparkvot</span>
+            <span class="material-icons-round text-violet-400 text-lg">trending_up</span>
+          </div>
+          <div id="kpiSaving" class="text-xl sm:text-2xl font-bold text-violet-300">0 kr</div>
+          <div id="kpiSavingSub" class="text-xs text-slate-400 mt-1">–</div>
+          <div id="kpiSavingDelta" class="text-[11px] mt-1"></div>
+        </div>
+
         <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4">
           <div class="flex items-center justify-between text-slate-400 text-xs mb-2">
             <span>Kvar efter allt</span>
             <span class="material-icons-round text-amber-400 text-lg">savings</span>
           </div>
-          <div id="kpiRemaining" class="text-2xl font-bold text-white">0 kr</div>
+          <div id="kpiRemaining" class="text-xl sm:text-2xl font-bold text-white">0 kr</div>
           <div id="kpiRemainingSub" class="text-xs text-slate-400 mt-1">–</div>
+          <div id="kpiRemainingDelta" class="text-[11px] mt-1"></div>
         </div>
+
         <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4">
           <div class="flex items-center justify-between text-slate-400 text-xs mb-2">
             <span>Mat totalt</span>
             <span class="material-icons-round text-rose-400 text-lg">restaurant</span>
           </div>
-          <div id="kpiFood" class="text-2xl font-bold text-white">0 kr</div>
+          <div id="kpiFood" class="text-xl sm:text-2xl font-bold text-white">0 kr</div>
           <div id="kpiFoodSub" class="text-xs text-slate-400 mt-1">–</div>
+          <div id="kpiFoodDelta" class="text-[11px] mt-1"></div>
         </div>
       </div>
 
+      <!-- Budgetuppföljning -->
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-5 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-sm font-semibold text-slate-200">Budgetuppföljning</h2>
+            <p id="budgetOverviewSub" class="text-xs text-slate-400">Jämförelse mellan budgetmål och faktiskt utfall</p>
+          </div>
+          <button onclick="openBudgetManagerModal()" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs text-sky-300 transition">
+            <span class="material-icons-round text-sm">tune</span> Hantera budgetmål
+          </button>
+        </div>
+        <div id="budgetOverviewList" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3"></div>
+      </div>
+
+      <!-- Diagram -->
       <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
         <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-5">
-          <h2 class="text-sm font-semibold text-slate-200 mb-1">Utgiftsfördelning</h2>
+          <div class="flex items-center justify-between gap-2 mb-1">
+            <h2 class="text-sm font-semibold text-slate-200">Fördelning</h2>
+            <label class="inline-flex items-center gap-1.5 text-xs text-slate-400 cursor-pointer select-none">
+              <input id="donutIncludeSaving" type="checkbox" checked onchange="renderOverview()" class="rounded bg-slate-800 border-slate-600 text-sky-500 focus:ring-0" />
+              <span>Inkl. sparande</span>
+            </label>
+          </div>
           <p id="donutSubtitle" class="text-xs text-slate-400 mb-4">–</p>
           <div class="h-64 flex items-center justify-center">
             <canvas id="donutChart"></canvas>
           </div>
         </div>
+
         <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-5">
-          <div class="flex items-center justify-between mb-1">
-            <h2 class="text-sm font-semibold text-slate-200">Utgifter per månad</h2>
-            <span id="barYearLabel" class="text-xs px-2 py-0.5 rounded bg-slate-800 text-sky-400">2026</span>
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-1">
+            <h2 id="barChartTitle" class="text-sm font-semibold text-slate-200">Månadsöversikt</h2>
+            <div class="inline-flex rounded-lg bg-slate-800 p-0.5 border border-slate-700 text-[11px]">
+              <button data-barmode="expenses" onclick="setBarChartMode('expenses')" class="barmode-btn px-2 py-1 rounded-md bg-sky-500 text-slate-950 font-semibold">Utgifter</button>
+              <button data-barmode="cashflow" onclick="setBarChartMode('cashflow')" class="barmode-btn px-2 py-1 rounded-md text-slate-300 hover:text-white">Flöde</button>
+              <button data-barmode="compare" onclick="setBarChartMode('compare')" class="barmode-btn px-2 py-1 rounded-md text-slate-300 hover:text-white">Jämför år</button>
+            </div>
           </div>
-          <p class="text-xs text-slate-400 mb-4">Klicka på en stapel för att välja månad</p>
+          <p id="barChartSubtitle" class="text-xs text-slate-400 mb-4">Klicka på en stapel för att välja månad</p>
           <div class="h-64">
             <canvas id="barChart"></canvas>
           </div>
@@ -150,79 +198,153 @@
 
     <!-- Privatekonomi -->
     <section id="tab-private" class="hidden space-y-4">
-      <div class="flex items-center justify-between">
+      <div class="flex flex-wrap items-center justify-between gap-2">
         <h2 class="text-lg font-semibold">Privatekonomi</h2>
-        <button onclick="openAddRowModal('Privatekonomi')" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs sm:text-sm">
-          <span class="material-icons-round text-base">add</span> Ny rad
-        </button>
+        <div class="flex items-center gap-2">
+          <button onclick="openCopyMonthModal()" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs sm:text-sm text-slate-200 transition">
+            <span class="material-icons-round text-base text-sky-400">content_copy</span> Kopiera fasta
+          </button>
+          <button onclick="openAddRowModal('Privatekonomi')" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs sm:text-sm transition">
+            <span class="material-icons-round text-base">add</span> Ny rad
+          </button>
+        </div>
       </div>
+      <!-- Tårtgraf: Privatekonomi -->
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-5">
+        <div class="flex items-center justify-between gap-2 mb-1">
+          <h3 class="text-sm font-semibold text-slate-200">Fördelning</h3>
+          <span id="privatePieTotal" class="text-xs px-2 py-0.5 rounded bg-slate-800 text-sky-400 font-semibold">0 kr</span>
+        </div>
+        <p id="privatePieSub" class="text-xs text-slate-400 mb-4">–</p>
+        <div class="h-64 flex items-center justify-center relative">
+          <canvas id="privatePieChart"></canvas>
+          <div id="privatePieEmpty" class="hidden text-xs text-slate-400 text-center">Inga utgifter registrerade för vald period.</div>
+        </div>
+      </div>
+
       <div id="privateSections" class="space-y-4"></div>
     </section>
 
     <!-- Abonnemang -->
     <section id="tab-subscriptions" class="hidden space-y-4">
-      <div class="flex items-center justify-between">
+      <div class="flex flex-wrap items-center justify-between gap-2">
         <h2 class="text-lg font-semibold">Abonnemang</h2>
-        <button onclick="openAddRowModal('Abonnemang')" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs sm:text-sm">
-          <span class="material-icons-round text-base">add</span> Ny rad
-        </button>
+        <div class="flex items-center gap-2">
+          <button onclick="openCopyMonthModal()" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs sm:text-sm text-slate-200 transition">
+            <span class="material-icons-round text-base text-sky-400">content_copy</span> Kopiera fasta
+          </button>
+          <button onclick="openAddRowModal('Abonnemang')" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs sm:text-sm transition">
+            <span class="material-icons-round text-base">add</span> Ny rad
+          </button>
+        </div>
       </div>
+      <!-- Tårtgraf: Abonnemang -->
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-5">
+        <div class="flex items-center justify-between gap-2 mb-1">
+          <h3 class="text-sm font-semibold text-slate-200">Fördelning</h3>
+          <span id="subscriptionsPieTotal" class="text-xs px-2 py-0.5 rounded bg-slate-800 text-sky-400 font-semibold">0 kr</span>
+        </div>
+        <p id="subscriptionsPieSub" class="text-xs text-slate-400 mb-4">–</p>
+        <div class="h-64 flex items-center justify-center relative">
+          <canvas id="subscriptionsPieChart"></canvas>
+          <div id="subscriptionsPieEmpty" class="hidden text-xs text-slate-400 text-center">Inga abonnemang registrerade för vald period.</div>
+        </div>
+      </div>
+
       <div id="subscriptionsList" class="bg-slate-900 border border-slate-800 rounded-2xl divide-y divide-slate-800"></div>
     </section>
 
     <!-- Bil -->
     <section id="tab-car" class="hidden space-y-4">
-      <div class="flex items-center justify-between">
+      <div class="flex flex-wrap items-center justify-between gap-2">
         <h2 class="text-lg font-semibold">Bil</h2>
-        <button onclick="openAddRowModal('Bil')" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs sm:text-sm">
-          <span class="material-icons-round text-base">add</span> Ny rad
-        </button>
+        <div class="flex items-center gap-2">
+          <button onclick="openCopyMonthModal()" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs sm:text-sm text-slate-200 transition">
+            <span class="material-icons-round text-base text-sky-400">content_copy</span> Kopiera fasta
+          </button>
+          <button onclick="openAddRowModal('Bil')" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs sm:text-sm transition">
+            <span class="material-icons-round text-base">add</span> Ny rad
+          </button>
+        </div>
       </div>
+      <!-- Tårtgraf: Bil -->
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-5">
+        <div class="flex items-center justify-between gap-2 mb-1">
+          <h3 class="text-sm font-semibold text-slate-200">Fördelning</h3>
+          <span id="carPieTotal" class="text-xs px-2 py-0.5 rounded bg-slate-800 text-sky-400 font-semibold">0 kr</span>
+        </div>
+        <p id="carPieSub" class="text-xs text-slate-400 mb-4">–</p>
+        <div class="h-64 flex items-center justify-center relative">
+          <canvas id="carPieChart"></canvas>
+          <div id="carPieEmpty" class="hidden text-xs text-slate-400 text-center">Inga bilkostnader registrerade för vald period.</div>
+        </div>
+      </div>
+
       <div id="carList" class="bg-slate-900 border border-slate-800 rounded-2xl divide-y divide-slate-800"></div>
     </section>
 
     <!-- Logg -->
     <section id="tab-log" class="hidden space-y-4">
-      <div class="flex items-center justify-between">
-        <h2 class="text-lg font-semibold">Loggade poster</h2>
-        <span id="logCount" class="text-xs text-slate-400">0 poster</span>
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h2 class="text-lg font-semibold">Loggade poster</h2>
+          <span id="logCount" class="text-xs text-slate-400">0 poster</span>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <button id="gmailImportBtn" onclick="triggerGmailImport()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs sm:text-sm text-emerald-300 transition">
+            <span class="material-icons-round text-base">mail</span> Hämta Gmail-kvitton
+          </button>
+          <button onclick="openCsvImportModal()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs sm:text-sm text-sky-300 transition">
+            <span class="material-icons-round text-base">upload_file</span> Importera bank-CSV
+          </button>
+        </div>
       </div>
+
+      <!-- Sök & Filter -->
+      <div class="grid grid-cols-1 sm:grid-cols-4 gap-2 bg-slate-900 border border-slate-800 rounded-2xl p-3">
+        <div class="sm:col-span-2 relative">
+          <span class="material-icons-round text-slate-400 text-base absolute left-3 top-1/2 -translate-y-1/2">search</span>
+          <input id="logSearchInput" type="text" oninput="renderLogTab()" placeholder="Sök leverantör, kategori, datum, belopp..." class="w-full bg-slate-800 border border-slate-700 rounded-lg pl-9 pr-3 py-2 text-xs sm:text-sm focus:outline-none focus:border-sky-400" />
+        </div>
+        <select id="logSheetFilter" onchange="renderLogTab()" class="bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-xs sm:text-sm">
+          <option value="ALL">Alla flikar</option>
+          <option value="Privatekonomi">Privatekonomi</option>
+          <option value="Abonnemang">Abonnemang</option>
+          <option value="Bil">Bil</option>
+        </select>
+        <select id="logSourceFilter" onchange="renderLogTab()" class="bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-xs sm:text-sm">
+          <option value="ALL">Alla källor</option>
+          <option value="Webapp">Webapp</option>
+          <option value="Gmail">Gmail</option>
+          <option value="CSV">Bank-CSV</option>
+          <option value="Sheets">Sheets</option>
+        </select>
+      </div>
+
       <div id="logList" class="bg-slate-900 border border-slate-800 rounded-2xl divide-y divide-slate-800"></div>
     </section>
   </main>
 
+  <!-- Flytande Material Design FAB (+)-knapp längst ner -->
+  <button id="fabAddExpense" type="button" onclick="openQuickExpenseModal()" title="Lägg till utgift" aria-label="Lägg till utgift" class="fixed bottom-6 right-6 z-40 w-14 h-14 rounded-full bg-sky-500 hover:bg-sky-400 active:scale-95 text-slate-950 flex items-center justify-center shadow-[0_6px_20px_rgba(56,189,248,0.4)] hover:shadow-[0_8px_28px_rgba(56,189,248,0.55)] transition-all">
+    <span class="material-icons-round text-3xl leading-none">add</span>
+  </button>
+
   <!-- Modal: Lägg till / ändra post -->
-  <div id="entryModal" class="fixed inset-0 z-50 hidden bg-black/70 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
-    <div class="bg-slate-900 border border-slate-800 w-full sm:max-w-md rounded-t-2xl sm:rounded-2xl p-5 space-y-4">
+  <div id="entryModal" class="app-modal fixed inset-0 z-50 hidden bg-black/70 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-slate-900 border border-slate-800 w-full sm:max-w-md rounded-t-2xl sm:rounded-2xl p-5 space-y-4 max-h-[90vh] overflow-y-auto">
       <div class="flex items-center justify-between">
-        <h3 class="font-semibold text-base">Lägg till / ändra post</h3>
-        <button onclick="closeEntryModal()" class="text-slate-400 hover:text-white">
+        <h3 id="entryModalTitle" class="font-semibold text-base">Lägg till utgift</h3>
+        <button onclick="closeModal('entryModal')" class="text-slate-400 hover:text-white">
           <span class="material-icons-round">close</span>
         </button>
       </div>
+      <div id="entryQuickCats" class="flex flex-wrap gap-1.5"></div>
       <form id="entryForm" onsubmit="handleEntrySubmit(event)" class="space-y-3">
         <div class="grid grid-cols-2 gap-3">
           <div>
-            <label class="block text-xs text-slate-400 mb-1">Flik</label>
-            <select id="entrySheet" onchange="populateEntryCategories()" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm">
-              <option value="Privatekonomi">Privatekonomi</option>
-              <option value="Abonnemang">Abonnemang</option>
-              <option value="Bil">Bil</option>
-            </select>
-          </div>
-          <div>
-            <label class="block text-xs text-slate-400 mb-1">Månad</label>
-            <select id="entryMonth" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm"></select>
-          </div>
-        </div>
-        <div>
-          <label class="block text-xs text-slate-400 mb-1">Kategori / rad</label>
-          <select id="entryCategory" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm"></select>
-        </div>
-        <div class="grid grid-cols-2 gap-3">
-          <div>
             <label class="block text-xs text-slate-400 mb-1">Belopp (kr)</label>
-            <input id="entryAmount" type="number" step="1" required class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm" />
+            <input id="entryAmount" type="number" step="any" required placeholder="0" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-sky-400" />
           </div>
           <div>
             <label class="block text-xs text-slate-400 mb-1">Läge</label>
@@ -233,43 +355,100 @@
           </div>
         </div>
         <div>
-          <label class="block text-xs text-slate-400 mb-1">Vad gäller det? (valfritt)</label>
-          <input id="entryNote" type="text" placeholder="T.ex. ICA Maxi, Bolt, Vparts" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm" />
+          <label class="block text-xs text-slate-400 mb-1">Kategori / utgiftstyp</label>
+          <select id="entryCategory" onchange="renderEntryQuickCats(); syncEntryMonthToDate();" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm"></select>
         </div>
-        <button type="submit" class="w-full py-2.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-semibold text-sm transition">
-          Spara
+        <div class="grid grid-cols-3 gap-2">
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">Flik</label>
+            <select id="entrySheet" onchange="populateEntryCategories()" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-2 text-xs sm:text-sm">
+              <option value="Privatekonomi">Privatekonomi</option>
+              <option value="Abonnemang">Abonnemang</option>
+              <option value="Bil">Bil</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">Månad</label>
+            <select id="entryMonth" onchange="syncEntryDateToMonth()" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-2 text-xs sm:text-sm"></select>
+          </div>
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">Datum</label>
+            <input id="entryDate" type="date" onchange="syncEntryMonthToDate()" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-2 py-2 text-xs sm:text-sm" />
+          </div>
+        </div>
+        <div id="entryPeriodHint" class="text-[11px] text-sky-300/90 hidden"></div>
+        <div>
+          <label class="block text-xs text-slate-400 mb-1">Vad gäller utgiften? (valfritt)</label>
+          <input id="entryNote" type="text" placeholder="T.ex. ICA Maxi, Tankning, Apotek, Middag..." class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-sky-400" />
+        </div>
+        <button id="entrySubmitBtn" type="submit" class="w-full py-2.5 rounded-xl bg-sky-500 hover:bg-sky-400 disabled:opacity-50 text-slate-950 font-semibold text-sm transition">
+          Spara utgift
         </button>
       </form>
     </div>
   </div>
 
-  <!-- Modal: Detaljvy för rad -->
-  <div id="detailModal" class="fixed inset-0 z-50 hidden bg-black/70 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
-    <div class="bg-slate-900 border border-slate-800 w-full sm:max-w-lg rounded-t-2xl sm:rounded-2xl p-5 space-y-4 max-h-[85vh] overflow-y-auto">
+  <!-- Modal: Detaljvy för rad (inkl. 12-månadersöversikt & budgetmål) -->
+  <div id="detailModal" class="app-modal fixed inset-0 z-50 hidden bg-black/70 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-slate-900 border border-slate-800 w-full sm:max-w-xl rounded-t-2xl sm:rounded-2xl p-5 space-y-4 max-h-[90vh] overflow-y-auto">
       <div class="flex items-start justify-between gap-3">
         <div>
           <div id="detailMeta" class="text-xs text-sky-400">–</div>
           <h3 id="detailTitle" class="font-semibold text-lg">–</h3>
         </div>
-        <button onclick="closeDetailModal()" class="text-slate-400 hover:text-white">
+        <button onclick="closeModal('detailModal')" class="text-slate-400 hover:text-white">
           <span class="material-icons-round">close</span>
         </button>
       </div>
-      <div class="grid grid-cols-3 gap-2 text-center">
-        <div class="bg-slate-800/80 rounded-xl p-3">
+
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center">
+        <div class="bg-slate-800/80 rounded-xl p-2.5">
           <div class="text-[11px] text-slate-400">Vald period</div>
           <div id="detailPeriodVal" class="font-bold text-sm mt-0.5">0 kr</div>
         </div>
-        <div class="bg-slate-800/80 rounded-xl p-3">
+        <div class="bg-slate-800/80 rounded-xl p-2.5">
           <div class="text-[11px] text-slate-400">Helår</div>
           <div id="detailYearVal" class="font-bold text-sm mt-0.5">0 kr</div>
         </div>
-        <div class="bg-slate-800/80 rounded-xl p-3">
-          <div class="text-[11px] text-slate-400">Loggade poster</div>
+        <div class="bg-slate-800/80 rounded-xl p-2.5">
+          <div class="text-[11px] text-slate-400">Snitt/mån</div>
+          <div id="detailAvgVal" class="font-bold text-sm mt-0.5">0 kr</div>
+        </div>
+        <div class="bg-slate-800/80 rounded-xl p-2.5">
+          <div class="text-[11px] text-slate-400">Loggade</div>
           <div id="detailLogCount" class="font-bold text-sm mt-0.5">0</div>
         </div>
       </div>
-      <div id="detailLogs" class="space-y-2"></div>
+
+      <!-- Månadsbudget direkt i detaljvyn -->
+      <div id="detailBudgetBox" class="bg-slate-800/50 border border-slate-800 rounded-xl p-3 space-y-2">
+        <div class="flex items-center justify-between gap-2">
+          <label for="detailBudgetInput" class="text-xs font-medium text-slate-300">Månadsbudget (kr/mån)</label>
+          <span id="detailBudgetStatus" class="text-[11px] text-slate-400"></span>
+        </div>
+        <div class="flex gap-2">
+          <input id="detailBudgetInput" type="number" min="0" step="50" placeholder="0 = ingen gräns" class="flex-1 bg-slate-900 border border-slate-700 rounded-lg px-3 py-1.5 text-sm" />
+          <button id="detailBudgetSaveBtn" type="button" class="px-3 py-1.5 rounded-lg bg-sky-500/20 hover:bg-sky-500/30 text-sky-300 border border-sky-500/30 text-xs font-semibold transition">
+            Spara budget
+          </button>
+        </div>
+      </div>
+
+      <!-- 12-månadersöversikt -->
+      <div class="space-y-1.5">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-medium text-slate-300">12-månadersöversikt</span>
+          <span class="text-[11px] text-slate-500">Klicka på en månad för att redigera</span>
+        </div>
+        <div id="detailMonthlyGrid" class="grid grid-cols-3 sm:grid-cols-4 gap-1.5"></div>
+      </div>
+
+      <!-- Loggade poster för raden -->
+      <div class="space-y-1.5">
+        <span class="text-xs font-medium text-slate-300">Loggade poster</span>
+        <div id="detailLogs" class="space-y-1.5 max-h-48 overflow-y-auto"></div>
+      </div>
+
       <div class="flex gap-2 pt-2">
         <button id="detailAddBtn" class="flex-1 py-2.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-semibold text-sm">
           Lägg till / ändra
@@ -282,11 +461,11 @@
   </div>
 
   <!-- Modal: Ny rad -->
-  <div id="addRowModal" class="fixed inset-0 z-50 hidden bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
+  <div id="addRowModal" class="app-modal fixed inset-0 z-50 hidden bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
     <div class="bg-slate-900 border border-slate-800 w-full max-w-md rounded-2xl p-5 space-y-4">
       <div class="flex items-center justify-between">
         <h3 class="font-semibold text-base">Lägg till ny rad</h3>
-        <button onclick="closeAddRowModal()" class="text-slate-400 hover:text-white">
+        <button onclick="closeModal('addRowModal')" class="text-slate-400 hover:text-white">
           <span class="material-icons-round">close</span>
         </button>
       </div>
@@ -310,48 +489,271 @@
         </div>
         <div>
           <label class="block text-xs text-slate-400 mb-1">Radnamn</label>
-          <input id="newRowName" type="text" required placeholder="T.ex. Gymkort" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm" />
+          <input id="newRowName" type="text" required placeholder="T.ex. Gymkort, Barnbidrag, Lysa" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm" />
         </div>
         <div>
           <label class="block text-xs text-slate-400 mb-1">Lägg till i år</label>
-          <select id="newRowYears" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm">
-            <option value="current">Endast valt år</option>
-            <option value="both">Både 2026 och 2027</option>
-          </select>
+          <select id="newRowYears" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm"></select>
         </div>
-        <button type="submit" class="w-full py-2.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-semibold text-sm">
+        <button id="addRowSubmitBtn" type="submit" class="w-full py-2.5 rounded-xl bg-sky-500 hover:bg-sky-400 disabled:opacity-50 text-slate-950 font-semibold text-sm">
           Skapa rad
         </button>
       </form>
     </div>
   </div>
 
-  <!-- Modal: Bekräfta borttagning -->
-  <div id="deleteRowModal" class="fixed inset-0 z-50 hidden bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
+  <!-- Modal: Bekräfta borttagning av rad -->
+  <div id="deleteRowModal" class="app-modal fixed inset-0 z-50 hidden bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
     <div class="bg-slate-900 border border-slate-800 w-full max-w-sm rounded-2xl p-5 space-y-4">
       <h3 class="font-semibold text-base">Ta bort rad?</h3>
       <p id="deleteRowText" class="text-sm text-slate-300">–</p>
+      <div>
+        <label class="block text-xs text-slate-400 mb-1">Ta bort i år</label>
+        <select id="deleteRowYears" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm"></select>
+      </div>
       <div class="flex gap-2">
-        <button onclick="closeDeleteRowModal()" class="flex-1 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-sm">Avbryt</button>
-        <button onclick="confirmDeleteRow()" class="flex-1 py-2 rounded-xl bg-rose-500 hover:bg-rose-400 text-white font-semibold text-sm">Ta bort</button>
+        <button onclick="closeModal('deleteRowModal')" class="flex-1 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-sm">Avbryt</button>
+        <button id="deleteRowConfirmBtn" onclick="confirmDeleteRow()" class="flex-1 py-2 rounded-xl bg-rose-500 hover:bg-rose-400 disabled:opacity-50 text-white font-semibold text-sm">Ta bort</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Redigera loggpost -->
+  <div id="editLogModal" class="app-modal fixed inset-0 z-50 hidden bg-black/70 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-slate-900 border border-slate-800 w-full sm:max-w-md rounded-t-2xl sm:rounded-2xl p-5 space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="font-semibold text-base">Redigera loggpost</h3>
+        <button onclick="closeModal('editLogModal')" class="text-slate-400 hover:text-white">
+          <span class="material-icons-round">close</span>
+        </button>
+      </div>
+      <form id="editLogForm" onsubmit="handleEditLogSubmit(event)" class="space-y-3">
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">Datum</label>
+            <input id="editLogDate" type="date" required class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">Månad</label>
+            <select id="editLogMonth" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm"></select>
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">Flik</label>
+            <select id="editLogSheet" onchange="populateEditLogCategories()" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm">
+              <option value="Privatekonomi">Privatekonomi</option>
+              <option value="Abonnemang">Abonnemang</option>
+              <option value="Bil">Bil</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">Belopp (kr)</label>
+            <input id="editLogAmount" type="number" step="any" required class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm" />
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs text-slate-400 mb-1">Kategori / rad</label>
+          <select id="editLogCategory" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm"></select>
+        </div>
+        <div>
+          <label class="block text-xs text-slate-400 mb-1">Beskrivning / leverantör</label>
+          <input id="editLogVendor" type="text" required class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm" />
+        </div>
+        <p class="text-[11px] text-slate-400">Beloppsskillnaden justeras automatiskt i motsvarande månadscell i kalkylarket.</p>
+        <button id="editLogSubmitBtn" type="submit" class="w-full py-2.5 rounded-xl bg-sky-500 hover:bg-sky-400 disabled:opacity-50 text-slate-950 font-semibold text-sm">
+          Spara ändring
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Ta bort loggpost -->
+  <div id="deleteLogModal" class="app-modal fixed inset-0 z-50 hidden bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-800 w-full max-w-sm rounded-2xl p-5 space-y-4">
+      <h3 class="font-semibold text-base">Ta bort loggpost?</h3>
+      <p id="deleteLogText" class="text-sm text-slate-300">–</p>
+      <label class="flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
+        <input id="deleteLogRevert" type="checkbox" checked class="rounded bg-slate-800 border-slate-600 text-sky-500" />
+        <span>Dra även bort beloppet från månadscellen</span>
+      </label>
+      <div class="flex gap-2">
+        <button onclick="closeModal('deleteLogModal')" class="flex-1 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-sm">Avbryt</button>
+        <button id="deleteLogConfirmBtn" onclick="confirmDeleteLog()" class="flex-1 py-2 rounded-xl bg-rose-500 hover:bg-rose-400 disabled:opacity-50 text-white font-semibold text-sm">Ta bort</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Hantera alla budgetmål -->
+  <div id="budgetManagerModal" class="app-modal fixed inset-0 z-50 hidden bg-black/70 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-slate-900 border border-slate-800 w-full sm:max-w-lg rounded-t-2xl sm:rounded-2xl p-5 space-y-4 max-h-[85vh] flex flex-col">
+      <div class="flex items-center justify-between shrink-0">
+        <div>
+          <h3 class="font-semibold text-base">Månatliga budgetmål</h3>
+          <p class="text-xs text-slate-400">Ange maxbelopp per månad (0 eller tomt = ingen gräns)</p>
+        </div>
+        <button onclick="closeModal('budgetManagerModal')" class="text-slate-400 hover:text-white">
+          <span class="material-icons-round">close</span>
+        </button>
+      </div>
+      <div id="budgetManagerList" class="space-y-2 overflow-y-auto flex-1 pr-1"></div>
+      <button id="budgetManagerSaveBtn" onclick="saveAllBudgetGoals()" class="w-full py-2.5 rounded-xl bg-sky-500 hover:bg-sky-400 disabled:opacity-50 text-slate-950 font-semibold text-sm shrink-0">
+        Spara budgetmål
+      </button>
+    </div>
+  </div>
+
+  <!-- Modal: Kopiera fasta poster mellan månader -->
+  <div id="copyMonthModal" class="app-modal fixed inset-0 z-50 hidden bg-black/70 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-slate-900 border border-slate-800 w-full sm:max-w-lg rounded-t-2xl sm:rounded-2xl p-5 space-y-4 max-h-[88vh] flex flex-col">
+      <div class="flex items-center justify-between shrink-0">
+        <div>
+          <h3 class="font-semibold text-base">Kopiera fasta poster</h3>
+          <p class="text-xs text-slate-400">Kopiera belopp till ny månad eller resten av året</p>
+        </div>
+        <button onclick="closeModal('copyMonthModal')" class="text-slate-400 hover:text-white">
+          <span class="material-icons-round">close</span>
+        </button>
+      </div>
+
+      <div class="grid grid-cols-2 gap-3 shrink-0">
+        <div>
+          <label class="block text-xs text-slate-400 mb-1">Kopiera från</label>
+          <select id="copySourceMonth" onchange="renderCopyMonthPreview()" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm"></select>
+        </div>
+        <div>
+          <label class="block text-xs text-slate-400 mb-1">Kopiera till</label>
+          <select id="copyTargetMode" onchange="renderCopyMonthPreview()" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm"></select>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center justify-between gap-2 shrink-0 text-xs">
+        <div class="flex gap-1.5">
+          <button type="button" onclick="selectCopyPreset('fixed')" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-sky-300">Bara fasta</button>
+          <button type="button" onclick="selectCopyPreset('all')" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300">Alla med belopp</button>
+          <button type="button" onclick="selectCopyPreset('none')" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-400">Avmarkera</button>
+        </div>
+        <label class="inline-flex items-center gap-1.5 text-slate-300 cursor-pointer">
+          <input id="copyOnlyEmpty" type="checkbox" checked class="rounded bg-slate-800 border-slate-600 text-sky-500" />
+          <span>Endast tomma celler (0 kr)</span>
+        </label>
+      </div>
+
+      <div id="copyItemsList" class="space-y-1.5 overflow-y-auto flex-1 pr-1"></div>
+
+      <button id="copyMonthSubmitBtn" onclick="handleCopyMonthSubmit()" class="w-full py-2.5 rounded-xl bg-sky-500 hover:bg-sky-400 disabled:opacity-50 text-slate-950 font-semibold text-sm shrink-0">
+        Kopiera markerade poster
+      </button>
+    </div>
+  </div>
+
+  <!-- Modal: Bank-CSV-import -->
+  <div id="csvImportModal" class="app-modal fixed inset-0 z-50 hidden bg-black/70 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-slate-900 border border-slate-800 w-full sm:max-w-3xl rounded-t-2xl sm:rounded-2xl p-5 space-y-4 max-h-[90vh] flex flex-col">
+      <div class="flex items-center justify-between shrink-0">
+        <div>
+          <h3 class="font-semibold text-base">Importera bankutdrag (CSV)</h3>
+          <p class="text-xs text-slate-400">Stöder Swedbank, SEB, Handelsbanken, Nordea, ICA Banken, Revolut m.fl.</p>
+        </div>
+        <button onclick="closeModal('csvImportModal')" class="text-slate-400 hover:text-white">
+          <span class="material-icons-round">close</span>
+        </button>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 shrink-0">
+        <div>
+          <label class="block text-xs text-slate-400 mb-1">Välj CSV-fil från banken</label>
+          <input id="csvFileInput" type="file" accept=".csv,.txt,text/csv" onchange="handleCsvFileUpload(event)" class="w-full text-xs text-slate-300 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-sky-500/20 file:text-sky-300 hover:file:bg-sky-500/30 bg-slate-800 border border-slate-700 rounded-lg p-1.5" />
+        </div>
+        <div class="flex items-end gap-2">
+          <label class="inline-flex items-center gap-1.5 text-xs text-slate-300 cursor-pointer pb-2">
+            <input id="csvOnlyExpenses" type="checkbox" checked onchange="rebuildCsvPreview()" class="rounded bg-slate-800 border-slate-600 text-sky-500" />
+            <span>Bara utgifter (negativa belopp)</span>
+          </label>
+        </div>
+      </div>
+
+      <div id="csvColumnConfig" class="hidden grid grid-cols-3 gap-2 shrink-0 bg-slate-800/50 border border-slate-800 rounded-xl p-2.5">
+        <div>
+          <label class="block text-[11px] text-slate-400 mb-1">Datumkolumn</label>
+          <select id="csvColDate" onchange="rebuildCsvPreview()" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-xs"></select>
+        </div>
+        <div>
+          <label class="block text-[11px] text-slate-400 mb-1">Beskrivningskolumn</label>
+          <select id="csvColDesc" onchange="rebuildCsvPreview()" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-xs"></select>
+        </div>
+        <div>
+          <label class="block text-[11px] text-slate-400 mb-1">Beloppskolumn</label>
+          <select id="csvColAmount" onchange="rebuildCsvPreview()" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-xs"></select>
+        </div>
+      </div>
+
+      <div id="csvPreviewWrap" class="flex-1 overflow-y-auto border border-slate-800 rounded-xl divide-y divide-slate-800 bg-slate-950/60 min-h-[160px]">
+        <div class="p-6 text-center text-xs text-slate-400">Ladda upp en CSV-fil för att förhandsgranska och kategorisera transaktioner.</div>
+      </div>
+
+      <div class="flex flex-wrap items-center justify-between gap-2 shrink-0">
+        <span id="csvSummaryText" class="text-xs text-slate-400">0 rader markerade</span>
+        <button id="csvImportSubmitBtn" disabled onclick="handleCsvImportSubmit()" class="px-5 py-2.5 rounded-xl bg-sky-500 hover:bg-sky-400 disabled:opacity-40 text-slate-950 font-semibold text-sm transition">
+          Importera markerade
+        </button>
       </div>
     </div>
   </div>
 
   <!-- Modal: Inställningar -->
-  <div id="settingsModal" class="fixed inset-0 z-50 hidden bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="bg-slate-900 border border-slate-800 w-full max-w-md rounded-2xl p-5 space-y-4">
+  <div id="settingsModal" class="app-modal fixed inset-0 z-50 hidden bg-black/70 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-slate-900 border border-slate-800 w-full sm:max-w-md rounded-t-2xl sm:rounded-2xl p-5 space-y-4 max-h-[90vh] overflow-y-auto">
       <div class="flex items-center justify-between">
         <h3 class="font-semibold text-base">Inställningar</h3>
-        <button onclick="closeSettingsModal()" class="text-slate-400 hover:text-white">
+        <button onclick="closeModal('settingsModal')" class="text-slate-400 hover:text-white">
           <span class="material-icons-round">close</span>
         </button>
       </div>
-      <div class="space-y-2">
-        <label class="block text-xs text-slate-400">Google Apps Script Web App URL (/exec)</label>
-        <input id="gasUrlInput" type="url" placeholder="https://script.google.com/macros/s/.../exec" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm" />
+
+      <div class="space-y-3">
+        <div>
+          <label class="block text-xs text-slate-400 mb-1">Google Apps Script Web App URL (/exec)</label>
+          <input id="gasUrlInput" type="url" placeholder="https://script.google.com/macros/s/.../exec" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm" />
+        </div>
+        <div>
+          <label class="block text-xs text-slate-400 mb-1">API-nyckel (token från <code class="text-sky-300">setupApiToken()</code>)</label>
+          <div class="flex gap-1.5">
+            <input id="apiTokenInput" type="password" autocomplete="off" placeholder="Valfri men rekommenderad för säkerhet" class="flex-1 bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm" />
+            <button type="button" onclick="toggleTokenVisibility()" title="Visa/dölj nyckel" class="px-2.5 rounded-lg bg-slate-800 border border-slate-700 text-slate-300 hover:text-white">
+              <span id="tokenVisIcon" class="material-icons-round text-base">visibility</span>
+            </button>
+          </div>
+          <div id="authStatusBanner" class="mt-2 text-[11px] rounded-lg p-2 hidden"></div>
+        </div>
+        <div class="pt-3 border-t border-slate-800 space-y-2.5">
+          <div class="text-xs font-medium text-slate-300">Lönemånad & brytdag</div>
+          <div class="flex items-center justify-between gap-3">
+            <label for="paydayCutoffInput" class="text-xs text-slate-400">Brytdag (poster fr.o.m. denna dag → nästa månad, 1 = kalendermånad)</label>
+            <input id="paydayCutoffInput" type="number" min="1" max="28" oninput="updatePaydayPreview()" class="w-16 bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-1.5 text-sm text-center shrink-0" />
+          </div>
+          <label class="flex items-start gap-2 text-xs text-slate-300 cursor-pointer">
+            <input id="earlyDecPaydayInput" type="checkbox" onchange="updatePaydayPreview()" class="mt-0.5 rounded bg-slate-800 border-slate-600 text-sky-500" />
+            <span>Tidigarelägg decemberlön (sista vardagen t.o.m. 23 dec → Januari nästa år)</span>
+          </label>
+          <div id="paydayPreviewText" class="text-[11px] text-sky-300 bg-slate-800/60 border border-slate-800 rounded-lg p-2"></div>
+        </div>
       </div>
+
       <div id="settingsError" class="hidden text-xs text-rose-300 bg-rose-950/60 border border-rose-800 rounded-lg p-3"></div>
+
+      <!-- Offline-kö -->
+      <div id="queueStatusBox" class="hidden bg-amber-950/40 border border-amber-800/60 rounded-xl p-3 space-y-2">
+        <div class="flex items-center justify-between text-xs text-amber-200">
+          <span id="queueStatusText">0 osynkade ändringar i kö</span>
+          <span class="material-icons-round text-base text-amber-400">cloud_off</span>
+        </div>
+        <div class="flex gap-2">
+          <button onclick="flushPendingQueue({ notify: true })" class="flex-1 py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 text-amber-200 text-xs font-medium">Försök synka nu</button>
+          <button onclick="clearPendingQueue()" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs text-slate-300">Rensa kö</button>
+        </div>
+      </div>
+
       <div class="flex gap-2">
         <button onclick="saveSettingsAndSync()" class="flex-1 py-2.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-semibold text-sm">
           Spara & synka
@@ -360,13 +762,26 @@
           Återställ demo
         </button>
       </div>
+
+      <!-- Backup & Export -->
+      <div class="pt-3 border-t border-slate-800 space-y-2">
+        <div class="text-xs font-medium text-slate-300">Backup & export</div>
+        <div class="grid grid-cols-2 gap-2">
+          <button onclick="exportJsonBackup()" class="inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs text-slate-200">
+            <span class="material-icons-round text-sm text-sky-400">download</span> JSON-backup
+          </button>
+          <button onclick="exportLogCsv()" class="inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs text-slate-200">
+            <span class="material-icons-round text-sm text-emerald-400">table_view</span> Logg som CSV
+          </button>
+        </div>
+      </div>
     </div>
   </div>
 
   <!-- Snackbar -->
-  <div id="snackbar" class="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 hidden items-center gap-2 px-4 py-2.5 rounded-xl bg-slate-800 border border-slate-700 text-sm shadow-xl">
-    <span id="snackbarIcon" class="material-icons-round text-sky-400 text-base">info</span>
-    <span id="snackbarText">–</span>
+  <div id="snackbar" class="fixed bottom-20 sm:bottom-6 left-1/2 -translate-x-1/2 z-50 hidden items-center gap-2 px-4 py-2.5 rounded-xl bg-slate-800 border border-slate-700 text-sm shadow-xl max-w-[92vw]">
+    <span id="snackbarIcon" class="material-icons-round text-sky-400 text-base shrink-0">info</span>
+    <span id="snackbarText" class="truncate">–</span>
   </div>
 
   <script>
@@ -374,50 +789,21 @@
     const PRIV_SECTIONS = {
       inkomster: {
         title: 'Inkomster',
-        items: ['Lön', 'Lön (netto)', 'Bonus / övrigt', 'Övriga inkomster']
+        items: ['Lön', 'Lön efter skatt', 'Lön (netto)', 'Bonus / övrigt', 'Övriga inkomster']
       },
       boende: {
         title: 'Boende & räkningar',
-        items: [
-          'Hyra / avgift',
-          'Hyra',
-          'Boendekostnad',
-          'El',
-          'El (nät & handel)',
-          'Vatten & sophämtning',
-          'Vatten',
-          'Hemförsäkring'
-        ]
+        items: ['Hyra / avgift', 'Hyra / bolåneränta', 'Hyra', 'Boendekostnad', 'El', 'El / uppvärmning', 'El (nät & handel)', 'Vatten & sophämtning', 'Vatten', 'Hemförsäkring', 'Övriga försäkringar / avgifter']
       },
       vardag: {
         title: 'Vardagsutgifter',
-        items: [
-          'Mat & dagligvaror',
-          'Mat (ICA/Coop)',
-          'Hämtmat (Foodora / Wolt)',
-          'Hämtmat',
-          'Övriga inköp',
-          'Kläder & skor',
-          'Nöje & fritid'
-        ]
+        items: ['Mat & dagligvaror', 'Mat (ICA/Coop)', 'Hämtmat (Foodora / Wolt)', 'Hämtmat', 'Hushåll / förbrukning', 'Presenter / gåvor', 'Kläder & shopping', 'Kläder & skor', 'Gubb gänget', 'Övriga inköp', 'Nöje & fritid']
       },
       sparande: {
         title: 'Sparande',
-        items: ['ISK / fonder', 'Buffert', 'Månadssparande']
+        items: ['ISK / fonder', 'Buffert', 'Buffertsparande', 'Långsiktigt sparande', 'Semester / större köp', 'Månadssparande']
       }
     };
-
-    function findSectionKeyForCategory(categoryName) {
-      const c = String(categoryName || '').trim().toLowerCase();
-      for (const [secKey, sec] of Object.entries(PRIV_SECTIONS)) {
-        if (sec.items.some(item => item.toLowerCase() === c)) return secKey;
-      }
-      if (c.startsWith('lön') || c.includes('bonus') || c.includes('inkomst')) return 'inkomster';
-      if (c.startsWith('hyra') || c === 'el' || c.startsWith('el ') || c.includes('vatten') || c.includes('sophämtning') || c.includes('hemförsäkring') || c.includes('boende')) return 'boende';
-      if (c.includes('isk') || c.includes('fond') || c.includes('buffert') || c.includes('sparande')) return 'sparande';
-      if (c.includes('mat') || c.includes('hämtmat') || c.includes('foodora') || c.includes('wolt') || c.includes('inköp') || c.includes('kläder') || c.includes('nöje')) return 'vardag';
-      return null;
-    }
 
     const DEFAULT_DATA = {
       '2026': {
@@ -474,19 +860,137 @@
       }
     };
 
+    const DEFAULT_BUDGETS = {
+      '2026': {
+        Privatekonomi: {
+          'Mat & dagligvaror': 4000,
+          'Hämtmat (Foodora / Wolt)': 1500,
+          'Övriga inköp': 1500
+        },
+        Abonnemang: {},
+        Bil: {
+          'Kollektivtrafik / taxi': 800
+        }
+      },
+      '2027': {
+        Privatekonomi: {
+          'Mat & dagligvaror': 4000
+        },
+        Abonnemang: {},
+        Bil: {}
+      }
+    };
+
     const STORAGE_KEY = 'privatekonomi_data_v1';
     const LOG_KEY = 'privatekonomi_logs_v1';
+    const SECTIONS_KEY = 'privatekonomi_sections_v1';
+    const BUDGETS_KEY = 'privatekonomi_budgets_v1';
+    const QUEUE_KEY = 'privatekonomi_queue_v1';
     const URL_KEY = 'privatekonomi_gas_url_v1';
+    const TOKEN_KEY = 'privatekonomi_api_token_v1';
+    const PAYDAY_CUTOFF_KEY = 'privatekonomi_payday_cutoff_v1';
+    const EARLY_DEC_KEY = 'privatekonomi_early_dec_payday_v1';
 
     let appData = loadStorage(STORAGE_KEY, DEFAULT_DATA);
     let appLogs = loadStorage(LOG_KEY, { '2026': [], '2027': [] });
+    let appSections = loadStorage(SECTIONS_KEY, {});
+    let appBudgets = loadStorage(BUDGETS_KEY, DEFAULT_BUDGETS);
+    // Säkerställ att 2027 har Mat & dagligvaror (4 000 kr) om 2027 års budgetmål i localStorage var helt tomt
+    (function ensureDefaultFoodBudget2027() {
+      const b27 = appBudgets['2027'] || { Privatekonomi: {}, Abonnemang: {}, Bil: {} };
+      const hasAny27 = ['Privatekonomi', 'Abonnemang', 'Bil'].some(sh => Object.keys(b27[sh] || {}).length > 0);
+      if (!hasAny27) {
+        b27.Privatekonomi = b27.Privatekonomi || {};
+        b27.Privatekonomi['Mat & dagligvaror'] = 4000;
+        appBudgets['2027'] = b27;
+        try { localStorage.setItem(BUDGETS_KEY, JSON.stringify(appBudgets)); } catch {}
+      }
+    })();
+    let pendingQueue = loadStorage(QUEUE_KEY, []);
     let gasUrl = localStorage.getItem(URL_KEY) || '';
-    let selectedYear = ['2026', '2027'].includes(String(new Date().getFullYear())) ? String(new Date().getFullYear()) : '2026';
-    let selectedMonth = MONTHS[new Date().getMonth()];
+    let apiToken = localStorage.getItem(TOKEN_KEY) || '';
+    let paydayCutoffDay = (() => {
+      const v = Number(localStorage.getItem(PAYDAY_CUTOFF_KEY));
+      return Number.isFinite(v) && v >= 1 && v <= 28 ? Math.floor(v) : 25;
+    })();
+    let earlyDecPayday = localStorage.getItem(EARLY_DEC_KEY) !== 'false';
+    let serverAuthEnabled = null;
+
+    function getEffectiveCutoffDay(year, monthIndex, isSalary = false) {
+      if (paydayCutoffDay <= 1) return 99;
+      if (!isSalary) return paydayCutoffDay;
+      let day = (monthIndex === 11 && earlyDecPayday) ? Math.min(paydayCutoffDay, 23) : paydayCutoffDay;
+      const dow = new Date(year, monthIndex, day).getDay(); // 0=sön, 6=lör
+      if (dow === 6) day -= 1;
+      else if (dow === 0) day -= 2;
+      return day;
+    }
+
+    function getBudgetPeriodForDate(dateInput, isSalary = false) {
+      let y, mIdx, day;
+      if (typeof dateInput === 'string' && /^\d{4}-\d{2}-\d{2}/.test(dateInput)) {
+        y = Number(dateInput.slice(0, 4));
+        mIdx = Number(dateInput.slice(5, 7)) - 1;
+        day = Number(dateInput.slice(8, 10));
+      } else {
+        const d = dateInput instanceof Date && !isNaN(dateInput.getTime()) ? dateInput : new Date();
+        y = d.getFullYear();
+        mIdx = d.getMonth();
+        day = d.getDate();
+      }
+      const cutoff = getEffectiveCutoffDay(y, mIdx, isSalary);
+      if (day >= cutoff) {
+        mIdx += 1;
+        if (mIdx >= 12) {
+          mIdx = 0;
+          y += 1;
+        }
+      }
+      return { year: String(y), monthIndex: mIdx, month: MONTHS[mIdx], cutoff };
+    }
+
+    function formatBudgetPeriodLabel(year, monthKey) {
+      if (monthKey === 'ALL') return `Helår ${year}`;
+      if (paydayCutoffDay <= 1) return `${monthKey} ${year}`;
+      const mIdx = MONTHS.indexOf(monthKey);
+      if (mIdx < 0) return `${monthKey} ${year}`;
+      const prevIdx = (mIdx + 11) % 12;
+      const prevMonth = MONTHS[prevIdx].toLowerCase();
+      const curMonth = monthKey.toLowerCase();
+      return `${monthKey} ${year} (${paydayCutoffDay} ${prevMonth}–${paydayCutoffDay - 1} ${curMonth})`;
+    }
+
+    let availableYears = getAvailableYears();
+    const initialBudgetPeriod = getBudgetPeriodForDate(new Date(), false);
+    let selectedYear = availableYears.includes(initialBudgetPeriod.year)
+      ? initialBudgetPeriod.year
+      : (availableYears.includes(String(new Date().getFullYear())) ? String(new Date().getFullYear()) : availableYears[0] || '2026');
+    let selectedMonth = selectedYear === initialBudgetPeriod.year
+      ? initialBudgetPeriod.month
+      : (Number(selectedYear) > Number(initialBudgetPeriod.year) ? 'Jan' : 'Dec');
+    let entryTargetYear = selectedYear;
     let activeTab = 'overview';
+    let barChartMode = 'expenses';
+
     let pendingDelete = null;
+    let pendingEditLog = null;
+    let pendingDeleteLog = null;
+    let currentDetailContext = null;
+    let csvParsedRaw = null;
+    let csvPreviewRows = [];
     let donutChart = null;
     let barChart = null;
+    const tabPieCharts = {};
+    const PIE_COLORS = [
+      '#38bdf8', '#4ade80', '#facc15', '#c084fc', '#fb7185',
+      '#2dd4bf', '#fb923c', '#818cf8', '#a3e635', '#f472b6',
+      '#60a5fa', '#fbbf24'
+    ];
+    let isSyncing = false;
+
+    // =========================================================================
+    // HJÄLPFUNKTIONER & SÄKERHET (HTML-ESCAPING, LAGRING, FORMAT)
+    // =========================================================================
 
     function loadStorage(key, fallback) {
       try {
@@ -497,16 +1001,91 @@
       }
     }
 
-    function saveData() {
-      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(appData)); } catch {}
+    function saveAllStorage() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(appData));
+        localStorage.setItem(LOG_KEY, JSON.stringify(appLogs));
+        localStorage.setItem(SECTIONS_KEY, JSON.stringify(appSections));
+        localStorage.setItem(BUDGETS_KEY, JSON.stringify(appBudgets));
+        localStorage.setItem(QUEUE_KEY, JSON.stringify(pendingQueue));
+      } catch {}
     }
 
-    function saveLogs() {
-      try { localStorage.setItem(LOG_KEY, JSON.stringify(appLogs)); } catch {}
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
     }
 
     function formatKr(val) {
       return `${Math.round(Number(val) || 0).toLocaleString('sv-SE')} kr`;
+    }
+
+    function generateLocalLogId() {
+      return 'log_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8);
+    }
+
+    function getAvailableYears() {
+      const keys = Object.keys(appData || {}).filter(y => /^\d{4}$/.test(y)).sort();
+      return keys.length ? keys : ['2026', '2027'];
+    }
+
+    function populateYearSelects() {
+      availableYears = getAvailableYears();
+      if (!availableYears.includes(selectedYear)) {
+        selectedYear = availableYears[0];
+      }
+      const ys = document.getElementById('yearSelect');
+      ys.innerHTML = availableYears.map(y => `<option value="${escapeHtml(y)}">${escapeHtml(y)}</option>`).join('');
+      ys.value = selectedYear;
+
+      const allLabel = availableYears.length > 1
+        ? `Alla år (${availableYears.join(', ')})`
+        : `Endast ${selectedYear}`;
+      const optionsHtml = `
+        <option value="current">Endast valt år (${escapeHtml(selectedYear)})</option>
+        ${availableYears.length > 1 ? `<option value="all">${escapeHtml(allLabel)}</option>` : ''}
+      `;
+      document.getElementById('newRowYears').innerHTML = optionsHtml;
+      document.getElementById('deleteRowYears').innerHTML = optionsHtml;
+    }
+
+    function isProtectedLabel(name) {
+      const u = String(name || '').trim().toUpperCase();
+      return (
+        u.startsWith('SUMMA') ||
+        u.startsWith('TOTALA') ||
+        u.startsWith('KVAR') ||
+        u.startsWith('SPARANDEGRAD') ||
+        u.startsWith('SAMMANFATTNING') ||
+        u === 'INKOMSTER' ||
+        u === 'BOENDE & RÄKNINGAR' ||
+        u === 'VARDAGSUTGIFTER' ||
+        u === 'SPARANDE' ||
+        u.startsWith('TRANSPORTER OCH ABONNEMANG') ||
+        u.startsWith('FYLL I BLÅ CELLER') ||
+        u.includes('(FRÅN ')
+      );
+    }
+
+    function findSectionKeyForCategory(categoryName, year = selectedYear) {
+      // 1. Exakt sektion från Google Sheets eller användarens val vid skapande
+      const savedSec = appSections[year] && appSections[year][categoryName];
+      if (savedSec && PRIV_SECTIONS[savedSec]) return savedSec;
+
+      // 2. Fallback mot kända standardnamn och nyckelord
+      const c = String(categoryName || '').trim().toLowerCase();
+      for (const [secKey, sec] of Object.entries(PRIV_SECTIONS)) {
+        if (sec.items.some(item => item.toLowerCase() === c)) return secKey;
+      }
+      if (c.startsWith('lön') || c.includes('bonus') || c.includes('inkomst') || c.includes('bidrag')) return 'inkomster';
+      if (c.startsWith('hyra') || c === 'el' || c.startsWith('el ') || c.includes('vatten') || c.includes('sophämtning') || c.includes('hemförsäkring') || c.includes('boende') || c.includes('bolån')) return 'boende';
+      if (c.includes('isk') || c.includes('fond') || c.includes('buffert') || c.includes('sparande') || c.includes('aktie')) return 'sparande';
+      if (c.includes('mat') || c.includes('hämtmat') || c.includes('foodora') || c.includes('wolt') || c.includes('inköp') || c.includes('kläder') || c.includes('nöje')) return 'vardag';
+      return 'vardag';
     }
 
     function setSyncStatus(state, label) {
@@ -523,8 +1102,28 @@
         err: 'bg-rose-400',
         local: 'bg-slate-400'
       };
-      badge.className = `inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded-full border ${colorMap[state] || colorMap.local}`;
-      badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full ${dotMap[state] || dotMap.local}"></span><span>${label}</span>`;
+      badge.className = `inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded-full border transition hover:brightness-110 ${colorMap[state] || colorMap.local}`;
+      badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full ${dotMap[state] || dotMap.local}"></span><span>${escapeHtml(label)}</span>`;
+      updateQueueStatusUI();
+    }
+
+    function updateQueueStatusUI() {
+      const box = document.getElementById('queueStatusBox');
+      const txt = document.getElementById('queueStatusText');
+      if (pendingQueue.length > 0) {
+        box.classList.remove('hidden');
+        txt.textContent = `${pendingQueue.length} osynkad${pendingQueue.length === 1 ? ' ändring' : 'e ändringar'} i kö`;
+      } else {
+        box.classList.add('hidden');
+      }
+    }
+
+    function handleSyncBadgeClick() {
+      if (pendingQueue.length > 0 && gasUrl) {
+        flushPendingQueue({ notify: true });
+      } else {
+        openSettingsModal();
+      }
     }
 
     function showSnackbar(text, icon = 'info') {
@@ -540,11 +1139,14 @@
       }, 4500);
     }
 
+    // =========================================================================
+    // BERÄKNINGAR & KPI:ER
+    // =========================================================================
+
     function getElapsedMonthsCount(year) {
-      const now = new Date();
-      const currentYear = String(now.getFullYear());
-      if (year < currentYear) return 12;
-      if (year === currentYear) return Math.max(1, now.getMonth() + 1);
+      const cur = getBudgetPeriodForDate(new Date(), false);
+      if (year < cur.year) return 12;
+      if (year === cur.year) return Math.max(1, cur.monthIndex + 1);
       const yd = appData[year] || {};
       let count = 0;
       for (let i = 0; i < 12; i++) {
@@ -563,9 +1165,15 @@
       return idx >= 0 ? (Number(arr[idx]) || 0) : 0;
     }
 
-    function isProtectedLabel(name) {
-      const u = String(name || '').trim().toUpperCase();
-      return u.startsWith('SUMMA') || u.startsWith('TOTALA') || u.startsWith('KVAR') || u.includes('(FRÅN ');
+    function getBudgetLimit(year, sheet, category, monthKey = selectedMonth) {
+      const monthly = Number(appBudgets[year] && appBudgets[year][sheet] && appBudgets[year][sheet][category]) || 0;
+      if (monthly <= 0) return 0;
+      if (monthKey === 'ALL') return monthly * getElapsedMonthsCount(year);
+      return monthly;
+    }
+
+    function getMonthlyBudgetRaw(year, sheet, category) {
+      return Number(appBudgets[year] && appBudgets[year][sheet] && appBudgets[year][sheet][category]) || 0;
     }
 
     function getMetrics(year, monthKey) {
@@ -574,45 +1182,33 @@
       const subs = yd.Abonnemang || {};
       const car = yd.Bil || {};
 
-      const incomeKeys = ['Lön', 'Bonus / övrigt'];
-      const housingKeys = ['Hyra / avgift', 'El', 'Vatten & sophämtning', 'Hemförsäkring'];
-      const foodStoreKeys = ['Mat & dagligvaror'];
-      const foodTakeawayKeys = ['Hämtmat (Foodora / Wolt)'];
-      const savingKeys = ['ISK / fonder', 'Buffert'];
-      const knownKeys = new Set([...incomeKeys, ...housingKeys, ...foodStoreKeys, ...foodTakeawayKeys, ...savingKeys]);
+      let income = 0;
+      let housing = 0;
+      let saving = 0;
+      let foodStore = 0;
+      let foodTakeaway = 0;
+      let otherDaily = 0;
 
-      const norm = s => String(s || '').trim().toLowerCase();
-      const matchCategory = (categoryName, targets) => {
-        const c = norm(categoryName);
-        if (targets.some(t => norm(t) === c)) return true;
-        if (targets === incomeKeys) return c.startsWith('lön') || c.includes('bonus') || c.includes('inkomst');
-        if (targets === housingKeys) return c.startsWith('hyra') || c === 'el' || c.startsWith('el ') || c.includes('vatten') || c.includes('sophämtning') || c.includes('hemförsäkring') || c.includes('boende');
-        if (targets === foodStoreKeys) return c.includes('mat & dagligvaror') || c.includes('livsmedel') || c.includes('ica');
-        if (targets === foodTakeawayKeys) return c.includes('hämtmat') || c.includes('foodora') || c.includes('wolt');
-        if (targets === savingKeys) return c.includes('isk') || c.includes('fond') || c.includes('buffert') || c.includes('sparande');
-        return false;
-      };
-
-      const sumMatching = (obj, targets) => Object.entries(obj).reduce((acc, [k, arr]) => {
-        if (isProtectedLabel(k)) return acc;
-        return matchCategory(k, targets) ? acc + sumSeries(arr, monthKey) : acc;
-      }, 0);
-
-      const income = sumMatching(priv, incomeKeys);
-      const housing = sumMatching(priv, housingKeys);
-      const foodStore = sumMatching(priv, foodStoreKeys);
-      const foodTakeaway = sumMatching(priv, foodTakeawayKeys);
-      const saving = sumMatching(priv, savingKeys);
-
-      let extraPriv = 0;
       Object.entries(priv).forEach(([k, arr]) => {
-        if (!knownKeys.has(k) && !isProtectedLabel(k) &&
-            !matchCategory(k, incomeKeys) &&
-            !matchCategory(k, housingKeys) &&
-            !matchCategory(k, foodStoreKeys) &&
-            !matchCategory(k, foodTakeawayKeys) &&
-            !matchCategory(k, savingKeys)) {
-          extraPriv += sumSeries(arr, monthKey);
+        if (isProtectedLabel(k)) return;
+        const val = sumSeries(arr, monthKey);
+        const sec = findSectionKeyForCategory(k, year);
+        const lower = k.toLowerCase();
+
+        if (sec === 'inkomster') {
+          income += val;
+        } else if (sec === 'boende') {
+          housing += val;
+        } else if (sec === 'sparande') {
+          saving += val;
+        } else {
+          if (lower.includes('hämtmat') || lower.includes('foodora') || lower.includes('wolt')) {
+            foodTakeaway += val;
+          } else if (lower.includes('mat') || lower.includes('dagligvaror') || lower.includes('livsmedel') || lower.includes('ica') || lower.includes('coop')) {
+            foodStore += val;
+          } else {
+            otherDaily += val;
+          }
         }
       });
 
@@ -624,9 +1220,10 @@
         .filter(([k]) => !isProtectedLabel(k))
         .reduce((acc, [, arr]) => acc + sumSeries(arr, monthKey), 0);
 
-      const dailyTotal = foodStore + foodTakeaway + extraPriv;
+      const dailyTotal = foodStore + foodTakeaway + otherDaily;
       const totalExpenses = housing + dailyTotal + subTotal + carTotal;
       const remaining = income - totalExpenses - saving;
+      const savingRate = income > 0 ? (saving / income) * 100 : 0;
 
       return {
         income,
@@ -638,10 +1235,52 @@
         foodTakeaway,
         foodTotal: foodStore + foodTakeaway,
         saving,
+        savingRate,
         totalExpenses,
         remaining
       };
     }
+
+    function getPreviousPeriodMetrics(year, monthKey) {
+      if (monthKey === 'ALL') {
+        const prevYear = String(Number(year) - 1);
+        return appData[prevYear] ? { label: prevYear, metrics: getMetrics(prevYear, 'ALL') } : null;
+      }
+      const idx = MONTHS.indexOf(monthKey);
+      if (idx > 0) {
+        return { label: MONTHS[idx - 1], metrics: getMetrics(year, MONTHS[idx - 1]) };
+      }
+      const prevYear = String(Number(year) - 1);
+      if (appData[prevYear]) {
+        return { label: `Dec ${prevYear}`, metrics: getMetrics(prevYear, 'Dec') };
+      }
+      return null;
+    }
+
+    function renderDeltaBadge(elId, current, previous, prevLabel, higherIsBetter) {
+      const el = document.getElementById(elId);
+      if (!el) return;
+      if (previous === null || previous === undefined || previous === 0) {
+        el.innerHTML = '';
+        return;
+      }
+      const diff = current - previous;
+      const pct = ((diff / Math.abs(previous)) * 100);
+      if (Math.abs(diff) < 1) {
+        el.innerHTML = `<span class="text-slate-500">Oförändrat mot ${escapeHtml(prevLabel)}</span>`;
+        return;
+      }
+      const isUp = diff > 0;
+      const good = higherIsBetter ? isUp : !isUp;
+      const color = good ? 'text-emerald-400' : 'text-rose-400';
+      const arrow = isUp ? '↑' : '↓';
+      const sign = isUp ? '+' : '';
+      el.innerHTML = `<span class="${color}">${arrow} ${sign}${pct.toFixed(1)} % mot ${escapeHtml(prevLabel)}</span>`;
+    }
+
+    // =========================================================================
+    // RENDERING: CHIPS, FLIKAR, ÖVERSIKT, BUDGETUPPFÖLJNING, DIAGRAM
+    // =========================================================================
 
     function renderMonthChips() {
       const container = document.getElementById('monthChipsContainer');
@@ -670,113 +1309,388 @@
       renderAll();
     }
 
+    function setBarChartMode(mode) {
+      barChartMode = mode;
+      document.querySelectorAll('.barmode-btn').forEach(btn => {
+        const active = btn.dataset.barmode === mode;
+        btn.className = `barmode-btn px-2 py-1 rounded-md transition ${active ? 'bg-sky-500 text-slate-950 font-semibold' : 'text-slate-300 hover:text-white'}`;
+      });
+      renderOverview();
+    }
+
+    function renderBudgetOverview() {
+      const container = document.getElementById('budgetOverviewList');
+      const subEl = document.getElementById('budgetOverviewSub');
+      const elapsed = getElapsedMonthsCount(selectedYear);
+      const periodText = selectedMonth === 'ALL' ? `Helår hittills (${elapsed} mån)` : `${selectedMonth} ${selectedYear}`;
+      subEl.textContent = `Budgetmål vs utfall · ${periodText}`;
+
+      const yd = appData[selectedYear] || {};
+      const items = [];
+      ['Privatekonomi', 'Abonnemang', 'Bil'].forEach(sh => {
+        const sheetBudgets = (appBudgets[selectedYear] && appBudgets[selectedYear][sh]) || {};
+        Object.entries(sheetBudgets).forEach(([cat, monthlyLimit]) => {
+          const limit = selectedMonth === 'ALL' ? monthlyLimit * elapsed : monthlyLimit;
+          if (limit <= 0) return;
+          const actual = sumSeries((yd[sh] && yd[sh][cat]) || [], selectedMonth);
+          const pct = (actual / limit) * 100;
+          items.push({ sheet: sh, category: cat, actual, limit, monthlyLimit, pct });
+        });
+      });
+
+      if (!items.length) {
+        container.innerHTML = `<div class="col-span-full text-xs text-slate-400 bg-slate-800/40 rounded-xl p-3">Inga budgetmål satta för ${escapeHtml(selectedYear)} ännu. Klicka på <strong>Hantera budgetmål</strong> för att sätta månadstak per kategori.</div>`;
+        return;
+      }
+
+      // Sortera efter högsta budgetmålet först
+      items.sort((a, b) => (b.monthlyLimit - a.monthlyLimit) || (b.pct - a.pct) || a.category.localeCompare(b.category, 'sv'));
+      container.innerHTML = items.map(it => {
+        const barColor = it.pct > 100 ? 'bg-rose-500' : (it.pct >= 80 ? 'bg-amber-400' : 'bg-emerald-400');
+        const textColor = it.pct > 100 ? 'text-rose-400' : (it.pct >= 80 ? 'text-amber-300' : 'text-emerald-300');
+        const width = Math.min(100, Math.max(0, it.pct)).toFixed(1);
+        const diff = it.limit - it.actual;
+        const diffLabel = diff >= 0 ? `${formatKr(diff)} kvar` : `${formatKr(Math.abs(diff))} över!`;
+        return `
+          <div data-action="detail" data-sheet="${escapeHtml(it.sheet)}" data-category="${escapeHtml(it.category)}" class="bg-slate-800/50 hover:bg-slate-800 border border-slate-800 rounded-xl p-3 cursor-pointer transition space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-medium text-slate-100 truncate">${escapeHtml(it.category)}</span>
+              <span class="text-xs font-semibold ${textColor} shrink-0">${Math.round(it.pct)} %</span>
+            </div>
+            <div class="w-full h-2 bg-slate-900 rounded-full overflow-hidden">
+              <div class="h-full ${barColor} rounded-full transition-all" style="width:${width}%"></div>
+            </div>
+            <div class="flex items-center justify-between text-[11px] text-slate-400">
+              <span>${formatKr(it.actual)} / ${formatKr(it.limit)}</span>
+              <span class="${diff < 0 ? 'text-rose-400 font-medium' : ''}">${diffLabel}</span>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
     function renderOverview() {
       const m = getMetrics(selectedYear, selectedMonth);
+      const prev = getPreviousPeriodMetrics(selectedYear, selectedMonth);
       const elapsed = getElapsedMonthsCount(selectedYear);
-      const periodLabel = selectedMonth === 'ALL' ? `Helår ${selectedYear}` : `${selectedMonth} ${selectedYear}`;
+      const periodLabel = formatBudgetPeriodLabel(selectedYear, selectedMonth);
 
       document.getElementById('kpiIncome').textContent = formatKr(m.income);
       document.getElementById('kpiIncomeSub').textContent = periodLabel;
+      renderDeltaBadge('kpiIncomeDelta', m.income, prev && prev.metrics.income, prev && prev.label, true);
 
       document.getElementById('kpiExpenses').textContent = formatKr(m.totalExpenses);
       const pct = m.income > 0 ? ((m.totalExpenses / m.income) * 100).toFixed(1) : '0.0';
-      const avgSub = selectedMonth === 'ALL' ? ` · Snitt ${formatKr(m.totalExpenses / elapsed)}/mån (${elapsed} mån)` : '';
+      const avgSub = selectedMonth === 'ALL' ? ` · Snitt ${formatKr(m.totalExpenses / elapsed)}/mån` : '';
       document.getElementById('kpiExpensesSub').textContent = `${pct} % av inkomst${avgSub}`;
+      renderDeltaBadge('kpiExpensesDelta', m.totalExpenses, prev && prev.metrics.totalExpenses, prev && prev.label, false);
+
+      document.getElementById('kpiSaving').textContent = formatKr(m.saving);
+      document.getElementById('kpiSavingSub').textContent = `Sparkvot: ${m.savingRate.toFixed(1)} %`;
+      renderDeltaBadge('kpiSavingDelta', m.saving, prev && prev.metrics.saving, prev && prev.label, true);
 
       const remEl = document.getElementById('kpiRemaining');
       remEl.textContent = formatKr(m.remaining);
-      remEl.className = `text-2xl font-bold ${m.remaining < 0 ? 'text-rose-400' : 'text-emerald-400'}`;
+      remEl.className = `text-xl sm:text-2xl font-bold ${m.remaining < 0 ? 'text-rose-400' : 'text-emerald-400'}`;
       document.getElementById('kpiRemainingSub').textContent = m.income > 0 ? `${((m.remaining / m.income) * 100).toFixed(1)} % av inkomst` : '–';
+      renderDeltaBadge('kpiRemainingDelta', m.remaining, prev && prev.metrics.remaining, prev && prev.label, true);
 
       document.getElementById('kpiFood').textContent = formatKr(m.foodTotal);
       document.getElementById('kpiFoodSub').textContent = `Butik ${formatKr(m.foodStore)} · Hämt ${formatKr(m.foodTakeaway)}`;
+      renderDeltaBadge('kpiFoodDelta', m.foodTotal, prev && prev.metrics.foodTotal, prev && prev.label, false);
 
-      document.getElementById('donutSubtitle').textContent = periodLabel;
-      document.getElementById('barYearLabel').textContent = selectedYear;
+      renderBudgetOverview();
+
+      // Donut-diagram (klickbar till respektive flik/sektion)
+      document.getElementById('donutSubtitle').textContent = `${periodLabel} · Klicka på en del för att öppna kategori`;
+      const includeSaving = document.getElementById('donutIncludeSaving').checked;
+      const donutSlices = [
+        { label: 'Boende & räkningar', value: m.housing, color: '#38bdf8', tab: 'private', section: 'boende' },
+        { label: 'Abonnemang', value: m.subTotal, color: '#c084fc', tab: 'subscriptions', section: null },
+        { label: 'Bil', value: m.carTotal, color: '#facc15', tab: 'car', section: null },
+        { label: 'Vardag & livsstil', value: m.dailyTotal, color: '#4ade80', tab: 'private', section: 'vardag' }
+      ];
+      if (includeSaving && m.saving > 0) {
+        donutSlices.push({ label: 'Sparande', value: m.saving, color: '#a78bfa', tab: 'private', section: 'sparande' });
+      }
+      const donutTotal = donutSlices.reduce((s, x) => s + (Number(x.value) || 0), 0);
 
       const donutCtx = document.getElementById('donutChart').getContext('2d');
-      const donutData = [m.housing, m.subTotal, m.carTotal, m.dailyTotal];
       if (donutChart) donutChart.destroy();
       donutChart = new Chart(donutCtx, {
         type: 'doughnut',
         data: {
-          labels: ['Boende & räkningar', 'Abonnemang', 'Bil', 'Vardag & livsstil'],
+          labels: donutSlices.map(s => s.label),
+          datasets: [{ data: donutSlices.map(s => s.value), backgroundColor: donutSlices.map(s => s.color), borderWidth: 0 }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { position: 'bottom', labels: { color: '#cbd5e1', boxWidth: 12 } },
+            tooltip: {
+              callbacks: {
+                label: ctx => {
+                  const val = Number(ctx.raw) || 0;
+                  const pct = donutTotal > 0 ? ((val / donutTotal) * 100).toFixed(1) : '0.0';
+                  return ` ${ctx.label}: ${formatKr(val)} (${pct} %)`;
+                }
+              }
+            }
+          },
+          onHover: (evt, elements) => {
+            if (evt.native && evt.native.target) {
+              evt.native.target.style.cursor = elements.length ? 'pointer' : 'default';
+            }
+          },
+          onClick: (_, elements) => {
+            if (!elements.length) return;
+            const picked = donutSlices[elements[0].index];
+            if (!picked) return;
+            switchTab(picked.tab);
+            if (picked.section) {
+              requestAnimationFrame(() => {
+                const secEl = document.getElementById(`priv-sec-${picked.section}`);
+                if (secEl) {
+                  secEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                  secEl.classList.add('ring-2', 'ring-sky-400');
+                  setTimeout(() => secEl.classList.remove('ring-2', 'ring-sky-400'), 1400);
+                }
+              });
+            }
+          }
+        }
+      });
+
+      // Stapeldiagram (3 lägen)
+      const barCtx = document.getElementById('barChart').getContext('2d');
+      if (barChart) barChart.destroy();
+
+      let datasets = [];
+      if (barChartMode === 'cashflow') {
+        document.getElementById('barChartTitle').textContent = `Kassaflöde ${selectedYear}`;
+        document.getElementById('barChartSubtitle').textContent = 'Inkomster, utgifter och sparande per månad';
+        datasets = [
+          {
+            label: 'Inkomst',
+            data: MONTHS.map(mo => getMetrics(selectedYear, mo).income),
+            backgroundColor: '#34d399',
+            borderRadius: 4
+          },
+          {
+            label: 'Utgifter',
+            data: MONTHS.map(mo => getMetrics(selectedYear, mo).totalExpenses),
+            backgroundColor: '#38bdf8',
+            borderRadius: 4
+          },
+          {
+            label: 'Sparande',
+            data: MONTHS.map(mo => getMetrics(selectedYear, mo).saving),
+            backgroundColor: '#a78bfa',
+            borderRadius: 4
+          }
+        ];
+      } else if (barChartMode === 'compare') {
+        const otherYear = availableYears.find(y => y !== selectedYear) || selectedYear;
+        document.getElementById('barChartTitle').textContent = `Utgifter ${selectedYear} vs ${otherYear}`;
+        document.getElementById('barChartSubtitle').textContent = 'Årsjämförelse månad för månad';
+        datasets = [
+          {
+            label: selectedYear,
+            data: MONTHS.map(mo => getMetrics(selectedYear, mo).totalExpenses),
+            backgroundColor: '#38bdf8',
+            borderRadius: 4
+          }
+        ];
+        if (otherYear !== selectedYear) {
+          datasets.push({
+            label: otherYear,
+            data: MONTHS.map(mo => getMetrics(otherYear, mo).totalExpenses),
+            backgroundColor: '#64748b',
+            borderRadius: 4
+          });
+        }
+      } else {
+        document.getElementById('barChartTitle').textContent = `Utgifter per månad (${selectedYear})`;
+        document.getElementById('barChartSubtitle').textContent = 'Klicka på en stapel för att välja månad';
+        datasets = [{
+          label: 'Utgifter',
+          data: MONTHS.map(mo => getMetrics(selectedYear, mo).totalExpenses),
+          backgroundColor: MONTHS.map(mo => mo === selectedMonth ? '#38bdf8' : '#334155'),
+          borderRadius: 6
+        }];
+      }
+
+      barChart = new Chart(barCtx, {
+        type: 'bar',
+        data: { labels: MONTHS, datasets },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: {
+              display: barChartMode !== 'expenses',
+              position: 'bottom',
+              labels: { color: '#cbd5e1', boxWidth: 12 }
+            }
+          },
+          scales: {
+            x: { ticks: { color: '#94a3b8' }, grid: { display: false } },
+            y: { ticks: { color: '#94a3b8' }, grid: { color: '#1e293b' } }
+          },
+          onClick: (_, elements) => {
+            if (elements.length > 0) selectMonth(MONTHS[elements[0].index]);
+          }
+        }
+      });
+    }
+
+    // =========================================================================
+    // RENDERING: RADER, PRIVATEKONOMI, ABONNEMANG, BIL & LOGG
+    // =========================================================================
+
+    function rowHtml(sheet, category, arr) {
+      const periodVal = sumSeries(arr, selectedMonth);
+      const yearVal = sumSeries(arr, 'ALL');
+      const protectedRow = isProtectedLabel(category);
+      const budgetLimit = getBudgetLimit(selectedYear, sheet, category, selectedMonth);
+
+      let budgetHtml = '';
+      if (budgetLimit > 0) {
+        const pct = (periodVal / budgetLimit) * 100;
+        const barColor = pct > 100 ? 'bg-rose-500' : (pct >= 80 ? 'bg-amber-400' : 'bg-emerald-400');
+        const txtColor = pct > 100 ? 'text-rose-400' : (pct >= 80 ? 'text-amber-300' : 'text-slate-400');
+        budgetHtml = `
+          <div class="mt-1.5 flex items-center gap-2 max-w-xs">
+            <div class="flex-1 h-1.5 bg-slate-800 rounded-full overflow-hidden">
+              <div class="h-full ${barColor} rounded-full" style="width:${Math.min(100, pct).toFixed(1)}%"></div>
+            </div>
+            <span class="text-[10px] ${txtColor} shrink-0">${Math.round(pct)} % av ${formatKr(budgetLimit)}</span>
+          </div>
+        `;
+      }
+
+      return `
+        <div data-action="detail" data-sheet="${escapeHtml(sheet)}" data-category="${escapeHtml(category)}" class="flex items-center justify-between px-4 py-3 hover:bg-slate-800/70 cursor-pointer transition gap-3">
+          <div class="min-w-0 flex-1">
+            <div class="text-sm font-medium text-slate-100 truncate">${escapeHtml(category)}</div>
+            <div class="text-[11px] text-slate-400">Helår: ${formatKr(yearVal)}</div>
+            ${budgetHtml}
+          </div>
+          <div class="flex items-center gap-2 shrink-0">
+            <span class="text-sm font-semibold text-white">${formatKr(periodVal)}</span>
+            ${protectedRow ? '' : `<button type="button" data-action="delete-row" data-sheet="${escapeHtml(sheet)}" data-category="${escapeHtml(category)}" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-400 hover:bg-slate-800"><span class="material-icons-round text-base pointer-events-none">delete</span></button>`}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderTabPieChart({ key, sheetName, canvasId, emptyId, totalId, subId, items }) {
+      const periodLabel = formatBudgetPeriodLabel(selectedYear, selectedMonth);
+      const subEl = document.getElementById(subId);
+      if (subEl) {
+        subEl.textContent = sheetName === 'Privatekonomi'
+          ? `${periodLabel} · Utgifter & sparande · Klicka på en del för detaljer`
+          : `${periodLabel} · Klicka på en del för detaljer`;
+      }
+
+      const positive = items
+        .filter(it => it.value > 0)
+        .sort((a, b) => b.value - a.value);
+
+      const total = positive.reduce((s, it) => s + it.value, 0);
+      const totalEl = document.getElementById(totalId);
+      if (totalEl) totalEl.textContent = formatKr(total);
+
+      const canvas = document.getElementById(canvasId);
+      const emptyEl = document.getElementById(emptyId);
+
+      if (tabPieCharts[key]) {
+        tabPieCharts[key].destroy();
+        tabPieCharts[key] = null;
+      }
+
+      if (!positive.length) {
+        if (canvas) canvas.classList.add('hidden');
+        if (emptyEl) emptyEl.classList.remove('hidden');
+        return;
+      }
+
+      if (canvas) canvas.classList.remove('hidden');
+      if (emptyEl) emptyEl.classList.add('hidden');
+
+      const colors = positive.map((_, i) => PIE_COLORS[i % PIE_COLORS.length]);
+
+      // Rita bara Chart.js när fliken är synlig så bredd/höjd blir exakt
+      const tabMap = { private: 'private', subscriptions: 'subscriptions', car: 'car' };
+      if (activeTab !== tabMap[key] || !canvas) return;
+
+      tabPieCharts[key] = new Chart(canvas.getContext('2d'), {
+        type: 'doughnut',
+        data: {
+          labels: positive.map(it => it.label),
           datasets: [{
-            data: donutData,
-            backgroundColor: ['#38bdf8', '#c084fc', '#facc15', '#4ade80'],
+            data: positive.map(it => it.value),
+            backgroundColor: colors,
             borderWidth: 0
           }]
         },
         options: {
           responsive: true,
           maintainAspectRatio: false,
-          plugins: { legend: { position: 'bottom', labels: { color: '#cbd5e1', boxWidth: 12 } } }
-        }
-      });
-
-      const barCtx = document.getElementById('barChart').getContext('2d');
-      const monthlyTotals = MONTHS.map(mo => getMetrics(selectedYear, mo).totalExpenses);
-      if (barChart) barChart.destroy();
-      barChart = new Chart(barCtx, {
-        type: 'bar',
-        data: {
-          labels: MONTHS,
-          datasets: [{
-            data: monthlyTotals,
-            backgroundColor: MONTHS.map(mo => mo === selectedMonth ? '#38bdf8' : '#334155'),
-            borderRadius: 6
-          }]
-        },
-        options: {
-          responsive: true,
-          maintainAspectRatio: false,
-          plugins: { legend: { display: false } },
-          scales: {
-            x: { ticks: { color: '#94a3b8' }, grid: { display: false } },
-            y: { ticks: { color: '#94a3b8' }, grid: { color: '#1e293b' } }
+          plugins: {
+            legend: { position: 'bottom', labels: { color: '#cbd5e1', boxWidth: 12 } },
+            tooltip: {
+              callbacks: {
+                label: ctx => {
+                  const val = Number(ctx.raw) || 0;
+                  const pct = total > 0 ? ((val / total) * 100).toFixed(1) : '0.0';
+                  return ` ${ctx.label}: ${formatKr(val)} (${pct} %)`;
+                }
+              }
+            }
+          },
+          onHover: (evt, elements) => {
+            if (evt.native && evt.native.target) {
+              evt.native.target.style.cursor = elements.length ? 'pointer' : 'default';
+            }
           },
           onClick: (_, elements) => {
             if (elements.length > 0) {
-              selectMonth(MONTHS[elements[0].index]);
+              const picked = positive[elements[0].index];
+              if (picked) openDetailModal(sheetName, picked.label);
             }
           }
         }
       });
     }
 
-    function rowHtml(sheet, category, arr) {
-      const periodVal = sumSeries(arr, selectedMonth);
-      const yearVal = sumSeries(arr, 'ALL');
-      const protectedRow = isProtectedLabel(category);
-      const safeCat = category.replace(/'/g, "\\'");
-      return `
-        <div onclick="openDetailModal('${sheet}', '${safeCat}')" class="flex items-center justify-between px-4 py-3 hover:bg-slate-800/70 cursor-pointer transition">
-          <div class="min-w-0">
-            <div class="text-sm font-medium text-slate-100 truncate">${category}</div>
-            <div class="text-[11px] text-slate-400">Helår: ${formatKr(yearVal)}</div>
-          </div>
-          <div class="flex items-center gap-2 shrink-0">
-            <span class="text-sm font-semibold text-white">${formatKr(periodVal)}</span>
-            ${protectedRow ? '' : `<button onclick="event.stopPropagation(); openDeleteRowModal('${sheet}', '${safeCat}')" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-400 hover:bg-slate-800"><span class="material-icons-round text-base">delete</span></button>`}
-          </div>
-        </div>
-      `;
-    }
-
     function renderPrivateTab() {
       const priv = (appData[selectedYear] && appData[selectedYear].Privatekonomi) || {};
       const container = document.getElementById('privateSections');
       const grouped = { inkomster: [], boende: [], vardag: [], sparande: [] };
-      const extraKeys = [];
 
       Object.keys(priv).forEach(k => {
         if (isProtectedLabel(k)) return;
-        const secKey = findSectionKeyForCategory(k);
-        if (secKey && grouped[secKey]) {
-          grouped[secKey].push(k);
-        } else {
-          extraKeys.push(k);
-        }
+        const secKey = findSectionKeyForCategory(k, selectedYear);
+        if (grouped[secKey]) grouped[secKey].push(k);
+        else grouped.vardag.push(k);
+      });
+
+      const pieItems = [];
+      ['boende', 'vardag', 'sparande'].forEach(secKey => {
+        grouped[secKey].forEach(k => {
+          pieItems.push({ label: k, value: sumSeries(priv[k], selectedMonth) });
+        });
+      });
+      renderTabPieChart({
+        key: 'private',
+        sheetName: 'Privatekonomi',
+        canvasId: 'privatePieChart',
+        emptyId: 'privatePieEmpty',
+        totalId: 'privatePieTotal',
+        subId: 'privatePieSub',
+        items: pieItems
       });
 
       const orderItems = (secKey, keys) => {
@@ -793,11 +1707,15 @@
 
       const html = Object.entries(PRIV_SECTIONS).map(([secKey, sec]) => {
         const items = orderItems(secKey, grouped[secKey]);
+        const secTotal = items.reduce((sum, k) => sum + sumSeries(priv[k], selectedMonth), 0);
         return `
-          <div class="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden">
+          <div id="priv-sec-${secKey}" class="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden transition">
             <div class="px-4 py-2.5 bg-slate-800/60 text-xs font-semibold text-slate-300 uppercase tracking-wider flex items-center justify-between">
-              <span>${sec.title}</span>
-              <button onclick="openAddRowModalForSection('Privatekonomi', '${secKey}')" title="Lägg till rad i ${sec.title}" class="text-slate-400 hover:text-sky-400 transition">
+              <div class="flex items-center gap-2">
+                <span>${escapeHtml(sec.title)}</span>
+                <span class="text-[11px] font-normal normal-case text-slate-400">(${formatKr(secTotal)})</span>
+              </div>
+              <button type="button" onclick="openAddRowModalForSection('Privatekonomi', '${secKey}')" title="Lägg till rad i ${escapeHtml(sec.title)}" class="text-slate-400 hover:text-sky-400 transition">
                 <span class="material-icons-round text-base">add</span>
               </button>
             </div>
@@ -808,26 +1726,7 @@
         `;
       });
 
-      if (extraKeys.length > 0) {
-        html.push(`
-          <div class="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden">
-            <div class="px-4 py-2.5 bg-slate-800/60 text-xs font-semibold text-slate-300 uppercase tracking-wider">Övriga rader</div>
-            <div class="divide-y divide-slate-800">
-              ${extraKeys.map(k => rowHtml('Privatekonomi', k, priv[k])).join('')}
-            </div>
-          </div>
-        `);
-      }
-
       container.innerHTML = html.join('');
-    }
-
-    function openAddRowModalForSection(sheet, sectionKey) {
-      openAddRowModal(sheet);
-      const secSel = document.getElementById('newRowSection');
-      if (secSel && PRIV_SECTIONS[sectionKey]) {
-        secSel.value = sectionKey;
-      }
     }
 
     function renderSimpleSheet(sheetName, containerId) {
@@ -837,137 +1736,451 @@
       container.innerHTML = keys.length
         ? keys.map(k => rowHtml(sheetName, k, sheetObj[k])).join('')
         : '<div class="p-4 text-sm text-slate-400">Inga rader i denna flik.</div>';
+
+      if (sheetName === 'Abonnemang') {
+        renderTabPieChart({
+          key: 'subscriptions',
+          sheetName: 'Abonnemang',
+          canvasId: 'subscriptionsPieChart',
+          emptyId: 'subscriptionsPieEmpty',
+          totalId: 'subscriptionsPieTotal',
+          subId: 'subscriptionsPieSub',
+          items: keys.map(k => ({ label: k, value: sumSeries(sheetObj[k], selectedMonth) }))
+        });
+      } else if (sheetName === 'Bil') {
+        renderTabPieChart({
+          key: 'car',
+          sheetName: 'Bil',
+          canvasId: 'carPieChart',
+          emptyId: 'carPieEmpty',
+          totalId: 'carPieTotal',
+          subId: 'carPieSub',
+          items: keys.map(k => ({ label: k, value: sumSeries(sheetObj[k], selectedMonth) }))
+        });
+      }
     }
 
     function renderLogTab() {
-      const logs = (appLogs[selectedYear] || []).filter(item =>
-        selectedMonth === 'ALL' || !item.month || item.month === selectedMonth
-      );
-      document.getElementById('logCount').textContent = `${logs.length} poster`;
+      const search = (document.getElementById('logSearchInput').value || '').trim().toLowerCase();
+      const sheetFilter = document.getElementById('logSheetFilter').value;
+      const sourceFilter = document.getElementById('logSourceFilter').value;
+
+      const allLogs = appLogs[selectedYear] || [];
+      const logs = allLogs.filter(item => {
+        if (selectedMonth !== 'ALL' && item.month && item.month !== selectedMonth) return false;
+        if (sheetFilter !== 'ALL' && item.sheet !== sheetFilter) return false;
+        if (sourceFilter !== 'ALL' && (item.source || 'Webapp') !== sourceFilter) return false;
+        if (search) {
+          const hay = `${item.vendor || ''} ${item.category || ''} ${item.date || ''} ${item.amount || ''} ${item.sheet || ''}`.toLowerCase();
+          if (!hay.includes(search)) return false;
+        }
+        return true;
+      });
+
+      const sum = logs.reduce((acc, it) => acc + (Number(it.amount) || 0), 0);
+      document.getElementById('logCount').textContent = `${logs.length} poster · Summa ${formatKr(sum)}`;
+
       const container = document.getElementById('logList');
       if (!logs.length) {
-        container.innerHTML = '<div class="p-4 text-sm text-slate-400">Inga loggade poster för vald period.</div>';
+        container.innerHTML = '<div class="p-5 text-sm text-slate-400 text-center">Inga loggade poster matchar filtret.</div>';
         return;
       }
-      container.innerHTML = logs.map(item => `
-        <div class="px-4 py-3 flex items-center justify-between gap-3">
-          <div class="min-w-0">
-            <div class="text-sm font-medium text-white truncate">${item.vendor || item.category}</div>
-            <div class="text-xs text-slate-400">${item.date || ''} · ${item.sheet || ''} / ${item.category || ''} · ${item.source || 'Webapp'}</div>
+
+      container.innerHTML = logs.map(item => {
+        const logId = escapeHtml(item.id || '');
+        const sourceBadgeColor = item.source === 'Gmail'
+          ? 'bg-emerald-950/80 text-emerald-300 border-emerald-800/60'
+          : item.source === 'CSV'
+            ? 'bg-violet-950/80 text-violet-300 border-violet-800/60'
+            : 'bg-slate-800 text-slate-300 border-slate-700';
+
+        return `
+          <div class="px-4 py-3 flex items-center justify-between gap-3 hover:bg-slate-800/40 transition">
+            <div class="min-w-0 flex-1">
+              <div class="flex items-center gap-2">
+                <span class="text-sm font-medium text-white truncate">${escapeHtml(item.vendor || item.category)}</span>
+                <span class="text-[10px] px-1.5 py-0.5 rounded border ${sourceBadgeColor} shrink-0">${escapeHtml(item.source || 'Webapp')}</span>
+              </div>
+              <div class="text-xs text-slate-400 truncate mt-0.5">${escapeHtml(item.date || '')} · ${escapeHtml(item.sheet || '')} / ${escapeHtml(item.category || '')} (${escapeHtml(item.month || '')})</div>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <span class="text-sm font-semibold text-sky-300 mr-1">${formatKr(item.amount)}</span>
+              <button type="button" data-action="edit-log" data-log-id="${logId}" title="Redigera post" class="p-1.5 rounded-lg text-slate-400 hover:text-sky-400 hover:bg-slate-800">
+                <span class="material-icons-round text-base pointer-events-none">edit</span>
+              </button>
+              <button type="button" data-action="delete-log" data-log-id="${logId}" title="Ta bort post" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-400 hover:bg-slate-800">
+                <span class="material-icons-round text-base pointer-events-none">delete</span>
+              </button>
+            </div>
           </div>
-          <div class="text-sm font-semibold text-sky-300 shrink-0">${formatKr(item.amount)}</div>
-        </div>
-      `).join('');
+        `;
+      }).join('');
     }
 
     function renderAll() {
+      populateYearSelects();
       renderMonthChips();
       renderOverview();
       renderPrivateTab();
       renderSimpleSheet('Abonnemang', 'subscriptionsList');
       renderSimpleSheet('Bil', 'carList');
       renderLogTab();
+      updateQueueStatusUI();
     }
 
-    function populateEntryCategories(defaultSheet, defaultCat) {
+    // =========================================================================
+    // MODALER – ÖPPNA / STÄNGA (ESC & BACKDROP)
+    // =========================================================================
+
+    function closeModal(id) {
+      document.getElementById(id).classList.add('hidden');
+      if (id === 'deleteRowModal') pendingDelete = null;
+      if (id === 'editLogModal') pendingEditLog = null;
+      if (id === 'deleteLogModal') pendingDeleteLog = null;
+      if (id === 'detailModal') currentDetailContext = null;
+    }
+
+    function closeAllModals() {
+      document.querySelectorAll('.app-modal').forEach(m => m.classList.add('hidden'));
+      pendingDelete = null;
+      pendingEditLog = null;
+      pendingDeleteLog = null;
+      currentDetailContext = null;
+    }
+
+    // =========================================================================
+    // POSTING & OFFLINE-KÖ
+    // =========================================================================
+
+    async function postToGas(payload) {
+      const body = apiToken ? { ...payload, token: apiToken } : payload;
+      const res = await fetch(gasUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify(body)
+      });
+      const json = await res.json();
+      if (json.status !== 'ok') throw new Error(json.message || 'Oväntat fel från Google Apps Script');
+      return json;
+    }
+
+    function enqueueOperation(payload) {
+      pendingQueue.push({ queuedAt: new Date().toISOString(), payload });
+      saveAllStorage();
+      setSyncStatus('warn', `${pendingQueue.length} osynkad${pendingQueue.length === 1 ? '' : 'e'}`);
+    }
+
+    async function flushPendingQueue({ notify = false } = {}) {
+      if (!gasUrl || !pendingQueue.length) return true;
+      setSyncStatus('warn', `Synkar kö (${pendingQueue.length})...`);
+      const remaining = [];
+      let syncedCount = 0;
+
+      for (let i = 0; i < pendingQueue.length; i++) {
+        const item = pendingQueue[i];
+        try {
+          await postToGas(item.payload);
+          syncedCount++;
+        } catch (err) {
+          remaining.push(...pendingQueue.slice(i));
+          pendingQueue = remaining;
+          saveAllStorage();
+          setSyncStatus('err', `${pendingQueue.length} i kö (synkfel)`);
+          if (notify) showSnackbar(`Kunde inte synka alla poster: ${err.message}`, 'error');
+          return false;
+        }
+      }
+
+      pendingQueue = [];
+      saveAllStorage();
+      setSyncStatus('ok', 'Synkad med Sheets');
+      if (notify && syncedCount > 0) {
+        showSnackbar(`${syncedCount} köade ändringar synkade med Google Sheets`, 'check_circle');
+      }
+      return true;
+    }
+
+    function clearPendingQueue() {
+      if (!pendingQueue.length) return;
+      pendingQueue = [];
+      saveAllStorage();
+      setSyncStatus(gasUrl ? 'ok' : 'local', gasUrl ? 'Kö rensad' : 'Lokal');
+      showSnackbar('Offline-kön rensad', 'delete_sweep');
+    }
+
+    // =========================================================================
+    // NY POST / ÄNDRA POST
+    // =========================================================================
+
+    function isSalaryCategory(sheet, category, year = selectedYear) {
+      return sheet === 'Privatekonomi' && findSectionKeyForCategory(category, year) === 'inkomster';
+    }
+
+    function defaultDateForMonth(year, monthName) {
+      const now = new Date();
+      const curPeriod = getBudgetPeriodForDate(now, false);
+      if (curPeriod.year === String(year) && curPeriod.month === monthName) {
+        return now.toISOString().slice(0, 10);
+      }
+      const mIdx = MONTHS.indexOf(monthName);
+      const mm = String((mIdx >= 0 ? mIdx : 0) + 1).padStart(2, '0');
+      return `${year}-${mm}-01`;
+    }
+
+    function updateEntryPeriodHint() {
+      const hintEl = document.getElementById('entryPeriodHint');
+      if (!hintEl) return;
+      const sheet = document.getElementById('entrySheet').value;
+      const category = document.getElementById('entryCategory').value;
+      const month = document.getElementById('entryMonth').value;
+      const dateStr = document.getElementById('entryDate').value;
+      const isSal = isSalaryCategory(sheet, category, selectedYear);
+
+      if (paydayCutoffDay <= 1 || !dateStr) {
+        hintEl.classList.add('hidden');
+        return;
+      }
+
+      const period = getBudgetPeriodForDate(dateStr, isSal);
+      const dateMonthIdx = Number(dateStr.slice(5, 7)) - 1;
+      const dateYear = dateStr.slice(0, 4);
+      const shifted = period.monthIndex !== dateMonthIdx || period.year !== dateYear;
+
+      if (shifted) {
+        const reason = isSal && dateMonthIdx === 11 && earlyDecPayday
+          ? `Decemberlön (fr.o.m. ${period.cutoff} dec)`
+          : isSal
+            ? `Lön (fr.o.m. ${period.cutoff}:e)`
+            : `Efter den ${paydayCutoffDay - 1}:e`;
+        hintEl.textContent = `${reason} → bokförs på ${month} ${entryTargetYear}`;
+        hintEl.classList.remove('hidden');
+      } else {
+        hintEl.classList.add('hidden');
+      }
+    }
+
+    function populateEntryCategories(defaultSheet, defaultCat, defaultMonth) {
       const sheetSel = document.getElementById('entrySheet');
       if (defaultSheet) sheetSel.value = defaultSheet;
       const sheet = sheetSel.value;
       const catSel = document.getElementById('entryCategory');
       const keys = Object.keys((appData[selectedYear] && appData[selectedYear][sheet]) || {}).filter(k => !isProtectedLabel(k));
-      catSel.innerHTML = keys.map(k => `<option value="${k}">${k}</option>`).join('');
+      catSel.innerHTML = keys.map(k => `<option value="${escapeHtml(k)}">${escapeHtml(k)}</option>`).join('');
       if (defaultCat && keys.includes(defaultCat)) catSel.value = defaultCat;
 
       const monthSel = document.getElementById('entryMonth');
       monthSel.innerHTML = MONTHS.map(m => `<option value="${m}">${m}</option>`).join('');
-      monthSel.value = selectedMonth === 'ALL' ? MONTHS[new Date().getMonth()] : selectedMonth;
+      const fallbackMonth = getBudgetPeriodForDate(new Date(), false).month;
+      const targetMonth = defaultMonth || (selectedMonth === 'ALL' ? fallbackMonth : selectedMonth);
+      monthSel.value = targetMonth;
+      entryTargetYear = selectedYear;
+      document.getElementById('entryDate').value = defaultDateForMonth(selectedYear, targetMonth);
+      renderEntryQuickCats();
+      updateEntryPeriodHint();
     }
 
-    function openEntryModal(sheet = 'Privatekonomi', category = '') {
-      populateEntryCategories(sheet, category);
+    function syncEntryDateToMonth() {
+      const m = document.getElementById('entryMonth').value;
+      entryTargetYear = selectedYear;
+      document.getElementById('entryDate').value = defaultDateForMonth(selectedYear, m);
+      updateEntryPeriodHint();
+    }
+
+    function syncEntryMonthToDate() {
+      const val = document.getElementById('entryDate').value;
+      if (!val || val.length < 10) return;
+      const sheet = document.getElementById('entrySheet').value;
+      const category = document.getElementById('entryCategory').value;
+      const isSal = isSalaryCategory(sheet, category, selectedYear);
+      const period = getBudgetPeriodForDate(val, isSal);
+      document.getElementById('entryMonth').value = period.month;
+      entryTargetYear = availableYears.includes(period.year) ? period.year : selectedYear;
+      updateEntryPeriodHint();
+    }
+
+    function renderEntryQuickCats() {
+      const wrap = document.getElementById('entryQuickCats');
+      if (!wrap) return;
+      const yd = appData[selectedYear] || {};
+      const presets = [
+        { sheet: 'Privatekonomi', category: 'Mat & dagligvaror', label: 'Mat' },
+        { sheet: 'Privatekonomi', category: 'Hämtmat (Foodora / Wolt)', label: 'Hämtmat' },
+        { sheet: 'Privatekonomi', category: 'Övriga inköp', label: 'Övriga inköp' },
+        { sheet: 'Privatekonomi', category: 'Hushåll / förbrukning', label: 'Hushåll' },
+        { sheet: 'Bil', category: 'Kollektivtrafik / taxi', label: 'Taxi / Bil' }
+      ].filter(p => yd[p.sheet] && Object.prototype.hasOwnProperty.call(yd[p.sheet], p.category));
+
+      const curSheet = document.getElementById('entrySheet').value;
+      const curCat = document.getElementById('entryCategory').value;
+      wrap.innerHTML = presets.map(p => {
+        const active = curSheet === p.sheet && curCat === p.category;
+        return `<button type="button" data-action="quick-entry-cat" data-sheet="${escapeHtml(p.sheet)}" data-category="${escapeHtml(p.category)}" class="px-2.5 py-1 rounded-full text-[11px] font-medium border transition ${active ? 'bg-sky-500/20 text-sky-300 border-sky-500/50' : 'bg-slate-800/80 text-slate-300 border-slate-700 hover:bg-slate-700'}">${escapeHtml(p.label)}</button>`;
+      }).join('');
+    }
+
+    function openQuickExpenseModal() {
+      let defaultSheet = 'Privatekonomi';
+      if (activeTab === 'subscriptions') defaultSheet = 'Abonnemang';
+      else if (activeTab === 'car') defaultSheet = 'Bil';
+
+      const yd = appData[selectedYear] || {};
+      const keys = Object.keys(yd[defaultSheet] || {}).filter(k => !isProtectedLabel(k));
+      let defaultCat = '';
+      if (defaultSheet === 'Privatekonomi') {
+        if (keys.includes('Mat & dagligvaror')) defaultCat = 'Mat & dagligvaror';
+        else defaultCat = keys.find(k => findSectionKeyForCategory(k, selectedYear) !== 'inkomster') || keys[0] || '';
+      } else {
+        defaultCat = keys[0] || '';
+      }
+
+      openEntryModal(defaultSheet, defaultCat, '', { title: 'Lägg till utgift', focusField: 'entryAmount' });
+    }
+
+    function openEntryModal(sheet = 'Privatekonomi', category = '', month = '', opts = {}) {
+      document.getElementById('entryModalTitle').textContent = opts.title || 'Lägg till / ändra post';
+      populateEntryCategories(sheet, category, month);
+      document.getElementById('entryMode').value = 'add';
       document.getElementById('entryAmount').value = '';
       document.getElementById('entryNote').value = '';
+      renderEntryQuickCats();
       document.getElementById('entryModal').classList.remove('hidden');
-    }
-
-    function closeEntryModal() {
-      document.getElementById('entryModal').classList.add('hidden');
+      const focusId = opts.focusField || 'entryAmount';
+      setTimeout(() => document.getElementById(focusId)?.focus(), 50);
     }
 
     async function handleEntrySubmit(e) {
       e.preventDefault();
-      const sheet = document.getElementById('entrySheet').value;
-      const month = document.getElementById('entryMonth').value;
-      const category = document.getElementById('entryCategory').value;
-      const amount = Number(document.getElementById('entryAmount').value);
-      const mode = document.getElementById('entryMode').value;
-      const note = document.getElementById('entryNote').value.trim();
-      const mIdx = MONTHS.indexOf(month);
+      const btn = document.getElementById('entrySubmitBtn');
+      if (btn.disabled) return;
+      btn.disabled = true;
+      btn.textContent = 'Sparar...';
 
-      const arr = appData[selectedYear][sheet][category] || Array(12).fill(0);
-      const prev = Number(arr[mIdx]) || 0;
-      const next = mode === 'add' ? prev + amount : amount;
-      arr[mIdx] = next;
-      appData[selectedYear][sheet][category] = arr;
+      try {
+        const sheet = document.getElementById('entrySheet').value;
+        const month = document.getElementById('entryMonth').value;
+        const category = document.getElementById('entryCategory').value;
+        const amount = Number(document.getElementById('entryAmount').value);
+        const mode = document.getElementById('entryMode').value;
+        const note = document.getElementById('entryNote').value.trim();
+        const dateStr = document.getElementById('entryDate').value || new Date().toISOString().slice(0, 10);
+        const targetYear = availableYears.includes(entryTargetYear) ? entryTargetYear : selectedYear;
+        const mIdx = MONTHS.indexOf(month);
+        const logId = generateLocalLogId();
 
-      appLogs[selectedYear] = appLogs[selectedYear] || [];
-      appLogs[selectedYear].unshift({
-        date: new Date().toISOString().slice(0, 10),
-        vendor: note || (mode === 'set' ? 'Angivet belopp' : 'Manuell post'),
-        sheet,
-        category,
-        month,
-        amount: mode === 'set' ? next - prev : amount,
-        mode,
-        source: 'Webapp'
-      });
+        appData[targetYear] = appData[targetYear] || { Privatekonomi: {}, Abonnemang: {}, Bil: {} };
+        appData[targetYear][sheet] = appData[targetYear][sheet] || {};
+        const arr = appData[targetYear][sheet][category] || Array(12).fill(0);
+        const prev = Number(arr[mIdx]) || 0;
+        const next = mode === 'add' ? prev + amount : amount;
+        arr[mIdx] = next;
+        appData[targetYear][sheet][category] = arr;
 
-      saveData();
-      saveLogs();
-      renderAll();
-      closeEntryModal();
+        appLogs[targetYear] = appLogs[targetYear] || [];
+        appLogs[targetYear].unshift({
+          id: logId,
+          date: dateStr,
+          vendor: note || (mode === 'set' ? 'Angivet belopp' : 'Manuell post'),
+          sheet,
+          category,
+          month,
+          amount: Math.round(mode === 'set' ? next - prev : amount),
+          mode,
+          source: 'Webapp'
+        });
 
-      if (gasUrl) {
-        try {
-          const res = await fetch(gasUrl, {
-            method: 'POST',
-            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-            body: JSON.stringify({ year: selectedYear, sheet, category, month, amount, mode, note, date: new Date().toISOString() })
-          });
-          const json = await res.json();
-          if (json.status !== 'ok') throw new Error(json.message || 'Fel vid sparning');
-          if (json.updated && typeof json.updated.current === 'number') {
-            appData[selectedYear][sheet][category][mIdx] = json.updated.current;
-            saveData();
-            renderAll();
+        saveAllStorage();
+        renderAll();
+        closeModal('entryModal');
+
+        const payload = { action: 'update', year: targetYear, sheet, category, month, amount, mode, note, date: dateStr, logId };
+        if (gasUrl) {
+          try {
+            const json = await postToGas(payload);
+            if (json.updated && typeof json.updated.current === 'number') {
+              appData[targetYear][sheet][category][mIdx] = json.updated.current;
+              saveAllStorage();
+              renderAll();
+            }
+            setSyncStatus('ok', 'Synkad med Sheets');
+            showSnackbar(`Sparat i Google Sheets (${month} ${targetYear})`, 'check_circle');
+          } catch (err) {
+            enqueueOperation(payload);
+            showSnackbar(`Sparat lokalt i kö · ${err.message}`, 'cloud_off');
           }
-          setSyncStatus('ok', 'Synkad med Sheets');
-          showSnackbar('Sparat i Google Sheets', 'check_circle');
-        } catch (err) {
-          setSyncStatus('err', 'Synkfel');
-          showSnackbar(`Lokalt sparat · ${err.message}`, 'error');
+        } else {
+          showSnackbar(`Sparat lokalt (${month} ${targetYear})`, 'check_circle');
         }
-      } else {
-        showSnackbar('Sparat lokalt', 'check_circle');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Spara utgift';
       }
     }
 
+    // =========================================================================
+    // DETALJVY (12-MÅNADERSÖVERSIKT + BUDGETMÅL + LOGGAR)
+    // =========================================================================
+
     function openDetailModal(sheet, category) {
+      currentDetailContext = { sheet, category };
       const arr = (appData[selectedYear] && appData[selectedYear][sheet] && appData[selectedYear][sheet][category]) || Array(12).fill(0);
       const logs = (appLogs[selectedYear] || []).filter(item => item.sheet === sheet && item.category === category);
+      const yearSum = sumSeries(arr, 'ALL');
+      const elapsed = getElapsedMonthsCount(selectedYear);
 
       document.getElementById('detailMeta').textContent = `${sheet} · ${selectedYear}`;
       document.getElementById('detailTitle').textContent = category;
       document.getElementById('detailPeriodVal').textContent = formatKr(sumSeries(arr, selectedMonth));
-      document.getElementById('detailYearVal').textContent = formatKr(sumSeries(arr, 'ALL'));
+      document.getElementById('detailYearVal').textContent = formatKr(yearSum);
+      document.getElementById('detailAvgVal').textContent = formatKr(yearSum / elapsed);
       document.getElementById('detailLogCount').textContent = String(logs.length);
 
+      // Budgetmål
+      const monthlyBudget = getMonthlyBudgetRaw(selectedYear, sheet, category);
+      const budgetInput = document.getElementById('detailBudgetInput');
+      budgetInput.value = monthlyBudget > 0 ? monthlyBudget : '';
+      const sec = sheet === 'Privatekonomi' ? findSectionKeyForCategory(category, selectedYear) : null;
+      document.getElementById('detailBudgetBox').classList.toggle('hidden', sec === 'inkomster');
+      document.getElementById('detailBudgetStatus').textContent = monthlyBudget > 0 ? `Aktivt: ${formatKr(monthlyBudget)}/mån` : 'Ej satt';
+      document.getElementById('detailBudgetSaveBtn').onclick = () => saveSingleBudget(sheet, category);
+
+      // 12-månadersöversikt
+      const maxMonthVal = Math.max(1, ...arr.map(v => Math.abs(Number(v) || 0)));
+      document.getElementById('detailMonthlyGrid').innerHTML = MONTHS.map((m, idx) => {
+        const val = Number(arr[idx]) || 0;
+        const barPct = Math.min(100, (Math.abs(val) / maxMonthVal) * 100);
+        const overBudget = monthlyBudget > 0 && val > monthlyBudget;
+        const activeRing = selectedMonth === m ? 'border-sky-400 bg-slate-800' : 'border-slate-800 bg-slate-800/40 hover:bg-slate-800';
+        return `
+          <button type="button" data-action="edit-month-cell" data-month="${m}" class="text-left rounded-lg border p-2 transition ${activeRing}">
+            <div class="flex items-center justify-between text-[11px]">
+              <span class="text-slate-400 font-medium">${m}</span>
+              <span class="${overBudget ? 'text-rose-400 font-semibold' : 'text-slate-100 font-medium'}">${Math.round(val).toLocaleString('sv-SE')}</span>
+            </div>
+            <div class="w-full h-1 bg-slate-900 rounded-full mt-1.5 overflow-hidden">
+              <div class="h-full ${overBudget ? 'bg-rose-500' : 'bg-sky-400'} rounded-full" style="width:${barPct.toFixed(0)}%"></div>
+            </div>
+          </button>
+        `;
+      }).join('');
+
+      // Loggar
       document.getElementById('detailLogs').innerHTML = logs.length
-        ? logs.map(l => `<div class="bg-slate-800/70 rounded-xl px-3 py-2 flex justify-between text-xs"><span>${l.date || ''} · ${l.vendor || ''}</span><span class="font-semibold text-sky-300">${formatKr(l.amount)}</span></div>`).join('')
+        ? logs.map(l => `
+          <div class="bg-slate-800/70 rounded-xl px-3 py-2 flex items-center justify-between gap-2 text-xs">
+            <div class="min-w-0 truncate">
+              <span class="text-slate-400">${escapeHtml(l.date || '')}</span> · <span class="text-slate-100">${escapeHtml(l.vendor || '')}</span>
+            </div>
+            <div class="flex items-center gap-1 shrink-0">
+              <span class="font-semibold text-sky-300 mr-1">${formatKr(l.amount)}</span>
+              <button type="button" data-action="edit-log" data-log-id="${escapeHtml(l.id || '')}" class="p-1 rounded text-slate-400 hover:text-sky-400"><span class="material-icons-round text-sm pointer-events-none">edit</span></button>
+              <button type="button" data-action="delete-log" data-log-id="${escapeHtml(l.id || '')}" class="p-1 rounded text-slate-400 hover:text-rose-400"><span class="material-icons-round text-sm pointer-events-none">delete</span></button>
+            </div>
+          </div>
+        `).join('')
         : '<div class="text-xs text-slate-400">Inga enskilda loggrader för denna rad ännu.</div>';
 
       document.getElementById('detailAddBtn').onclick = () => {
-        closeDetailModal();
+        closeModal('detailModal');
         openEntryModal(sheet, category);
       };
 
@@ -977,7 +2190,7 @@
       } else {
         delBtn.classList.remove('hidden');
         delBtn.onclick = () => {
-          closeDetailModal();
+          closeModal('detailModal');
           openDeleteRowModal(sheet, category);
         };
       }
@@ -985,19 +2198,132 @@
       document.getElementById('detailModal').classList.remove('hidden');
     }
 
-    function closeDetailModal() {
-      document.getElementById('detailModal').classList.add('hidden');
+    async function saveSingleBudget(sheet, category) {
+      const amount = Math.max(0, Math.round(Number(document.getElementById('detailBudgetInput').value) || 0));
+      appBudgets[selectedYear] = appBudgets[selectedYear] || { Privatekonomi: {}, Abonnemang: {}, Bil: {} };
+      appBudgets[selectedYear][sheet] = appBudgets[selectedYear][sheet] || {};
+      if (amount > 0) appBudgets[selectedYear][sheet][category] = amount;
+      else delete appBudgets[selectedYear][sheet][category];
+
+      saveAllStorage();
+      renderAll();
+      openDetailModal(sheet, category);
+
+      const payload = { action: 'saveBudgets', year: selectedYear, budgets: [{ sheet, category, amount }] };
+      if (gasUrl) {
+        try {
+          await postToGas(payload);
+          setSyncStatus('ok', 'Synkad med Sheets');
+          showSnackbar('Budgetmål sparat i Google Sheets', 'check_circle');
+        } catch (err) {
+          enqueueOperation(payload);
+          showSnackbar(`Budgetmål sparat lokalt i kö · ${err.message}`, 'cloud_off');
+        }
+      } else {
+        showSnackbar('Budgetmål sparat lokalt', 'check_circle');
+      }
     }
 
+    // =========================================================================
+    // HANTERA ALLA BUDGETMÅL
+    // =========================================================================
+
+    function openBudgetManagerModal() {
+      const yd = appData[selectedYear] || {};
+      const seen = new Set();
+      const rows = [];
+      ['Privatekonomi', 'Abonnemang', 'Bil'].forEach(sh => {
+        const sheetCats = new Set([
+          ...Object.keys(yd[sh] || {}),
+          ...Object.keys((appBudgets[selectedYear] && appBudgets[selectedYear][sh]) || {})
+        ]);
+        if (sh === 'Privatekonomi') sheetCats.add('Mat & dagligvaror');
+        sheetCats.forEach(cat => {
+          if (isProtectedLabel(cat)) return;
+          if (sh === 'Privatekonomi' && findSectionKeyForCategory(cat, selectedYear) === 'inkomster') return;
+          const key = `${sh}|||${cat}`;
+          if (seen.has(key)) return;
+          seen.add(key);
+          const current = getMonthlyBudgetRaw(selectedYear, sh, cat);
+          rows.push({ sheet: sh, category: cat, current });
+        });
+      });
+
+      // Sortera efter högsta budgetmålet först, därefter bokstavsordning
+      rows.sort((a, b) => (b.current - a.current) || a.category.localeCompare(b.category, 'sv'));
+
+      document.getElementById('budgetManagerList').innerHTML = rows.map((r, i) => `
+        <div class="flex items-center justify-between gap-3 bg-slate-800/50 border border-slate-800 rounded-xl px-3 py-2">
+          <div class="min-w-0">
+            <div class="text-xs font-medium text-slate-100 truncate">${escapeHtml(r.category)}</div>
+            <div class="text-[10px] text-slate-400">${escapeHtml(r.sheet)}</div>
+          </div>
+          <input type="number" min="0" step="50" value="${r.current > 0 ? r.current : ''}" placeholder="0" data-b-sheet="${escapeHtml(r.sheet)}" data-b-cat="${escapeHtml(r.category)}" class="budget-goal-input w-28 bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-right" />
+        </div>
+      `).join('');
+
+      document.getElementById('budgetManagerModal').classList.remove('hidden');
+    }
+
+    async function saveAllBudgetGoals() {
+      const btn = document.getElementById('budgetManagerSaveBtn');
+      btn.disabled = true;
+      btn.textContent = 'Sparar...';
+      try {
+        const inputs = document.querySelectorAll('.budget-goal-input');
+        const updates = [];
+        appBudgets[selectedYear] = { Privatekonomi: {}, Abonnemang: {}, Bil: {} };
+
+        inputs.forEach(inp => {
+          const sheet = inp.dataset.bSheet;
+          const category = inp.dataset.bCat;
+          const amount = Math.max(0, Math.round(Number(inp.value) || 0));
+          if (amount > 0) {
+            appBudgets[selectedYear][sheet][category] = amount;
+          }
+          updates.push({ sheet, category, amount });
+        });
+
+        saveAllStorage();
+        renderAll();
+        closeModal('budgetManagerModal');
+
+        const payload = { action: 'saveBudgets', year: selectedYear, budgets: updates };
+        if (gasUrl) {
+          try {
+            await postToGas(payload);
+            setSyncStatus('ok', 'Synkad med Sheets');
+            showSnackbar('Alla budgetmål sparade i Google Sheets', 'check_circle');
+          } catch (err) {
+            enqueueOperation(payload);
+            showSnackbar(`Budgetmål sparade lokalt i kö · ${err.message}`, 'cloud_off');
+          }
+        } else {
+          showSnackbar('Budgetmål sparade lokalt', 'check_circle');
+        }
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Spara budgetmål';
+      }
+    }
+
+    // =========================================================================
+    // NY RAD & TA BORT RAD (STÖDER ETT ELLER ALLA ÅR)
+    // =========================================================================
+
     function openAddRowModal(defaultSheet = 'Privatekonomi') {
+      populateYearSelects();
       document.getElementById('newRowSheet').value = defaultSheet;
       document.getElementById('newRowName').value = '';
       toggleSectionSelect();
       document.getElementById('addRowModal').classList.remove('hidden');
+      setTimeout(() => document.getElementById('newRowName').focus(), 50);
     }
 
-    function closeAddRowModal() {
-      document.getElementById('addRowModal').classList.add('hidden');
+    function openAddRowModalForSection(sheet, sectionKey) {
+      openAddRowModal(sheet);
+      const secSel = document.getElementById('newRowSection');
+      if (secSel && PRIV_SECTIONS[sectionKey]) secSel.value = sectionKey;
     }
 
     function toggleSectionSelect() {
@@ -1007,117 +2333,883 @@
 
     async function handleAddRowSubmit(e) {
       e.preventDefault();
-      const sheet = document.getElementById('newRowSheet').value;
-      const section = document.getElementById('newRowSection').value;
-      const name = document.getElementById('newRowName').value.trim();
-      const yearsMode = document.getElementById('newRowYears').value;
-      if (!name) return;
+      const btn = document.getElementById('addRowSubmitBtn');
+      if (btn.disabled) return;
+      btn.disabled = true;
+      btn.textContent = 'Skapar...';
 
-      const targetYears = yearsMode === 'both' ? ['2026', '2027'] : [selectedYear];
-      targetYears.forEach(y => {
-        appData[y] = appData[y] || { Privatekonomi: {}, Abonnemang: {}, Bil: {} };
-        appData[y][sheet] = appData[y][sheet] || {};
-        if (!appData[y][sheet][name]) appData[y][sheet][name] = Array(12).fill(0);
-      });
-      saveData();
-      renderAll();
-      closeAddRowModal();
+      try {
+        const sheet = document.getElementById('newRowSheet').value;
+        const section = document.getElementById('newRowSection').value;
+        const name = document.getElementById('newRowName').value.trim();
+        const yearsMode = document.getElementById('newRowYears').value;
+        if (!name) return;
 
-      if (gasUrl) {
-        try {
-          for (const y of targetYears) {
-            const res = await fetch(gasUrl, {
-              method: 'POST',
-              headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-              body: JSON.stringify({ action: 'addRow', year: y, sheet, category: name, section })
-            });
-            const json = await res.json();
-            if (json.status !== 'ok') throw new Error(json.message || 'Kunde inte lägga till rad');
+        const targetYears = yearsMode === 'all' ? availableYears : [selectedYear];
+        targetYears.forEach(y => {
+          appData[y] = appData[y] || { Privatekonomi: {}, Abonnemang: {}, Bil: {} };
+          appData[y][sheet] = appData[y][sheet] || {};
+          if (!appData[y][sheet][name]) appData[y][sheet][name] = Array(12).fill(0);
+          if (sheet === 'Privatekonomi') {
+            appSections[y] = appSections[y] || {};
+            appSections[y][name] = section;
           }
-          setSyncStatus('ok', 'Synkad med Sheets');
-          showSnackbar('Rad tillagd i Google Sheets', 'check_circle');
-        } catch (err) {
-          setSyncStatus('err', 'Synkfel');
-          showSnackbar(err.message, 'error');
+        });
+
+        saveAllStorage();
+        renderAll();
+        closeModal('addRowModal');
+
+        if (gasUrl) {
+          let queuedAny = false;
+          let lastErr = '';
+          for (const y of targetYears) {
+            const payload = { action: 'addRow', year: y, sheet, category: name, section };
+            try {
+              await postToGas(payload);
+            } catch (err) {
+              enqueueOperation(payload);
+              queuedAny = true;
+              lastErr = err.message;
+            }
+          }
+          if (queuedAny) {
+            showSnackbar(`Rad sparad lokalt i kö · ${lastErr}`, 'cloud_off');
+          } else {
+            setSyncStatus('ok', 'Synkad med Sheets');
+            showSnackbar('Rad tillagd i Google Sheets', 'check_circle');
+          }
+        } else {
+          showSnackbar('Rad skapad lokalt', 'check_circle');
         }
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Skapa rad';
       }
     }
 
     function openDeleteRowModal(sheet, category) {
+      populateYearSelects();
       pendingDelete = { sheet, category };
-      document.getElementById('deleteRowText').textContent = `Vill du ta bort "${category}" från ${sheet} (${selectedYear})?`;
+      document.getElementById('deleteRowText').textContent = `Vill du ta bort "${category}" från ${sheet}?`;
       document.getElementById('deleteRowModal').classList.remove('hidden');
-    }
-
-    function closeDeleteRowModal() {
-      pendingDelete = null;
-      document.getElementById('deleteRowModal').classList.add('hidden');
     }
 
     async function confirmDeleteRow() {
       if (!pendingDelete) return;
-      const { sheet, category } = pendingDelete;
-      if (appData[selectedYear] && appData[selectedYear][sheet]) {
-        delete appData[selectedYear][sheet][category];
-      }
-      saveData();
-      renderAll();
-      closeDeleteRowModal();
+      const btn = document.getElementById('deleteRowConfirmBtn');
+      if (btn.disabled) return;
+      btn.disabled = true;
+      btn.textContent = 'Tar bort...';
 
-      if (gasUrl) {
-        try {
-          const res = await fetch(gasUrl, {
-            method: 'POST',
-            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-            body: JSON.stringify({ action: 'deleteRow', year: selectedYear, sheet, category })
-          });
-          const json = await res.json();
-          if (json.status !== 'ok') throw new Error(json.message || 'Kunde inte ta bort rad');
-          setSyncStatus('ok', 'Synkad med Sheets');
-          showSnackbar('Rad borttagen i Google Sheets', 'check_circle');
-        } catch (err) {
-          setSyncStatus('err', 'Synkfel');
-          showSnackbar(err.message, 'error');
+      try {
+        const { sheet, category } = pendingDelete;
+        const yearsMode = document.getElementById('deleteRowYears').value;
+        const targetYears = yearsMode === 'all' ? availableYears : [selectedYear];
+
+        targetYears.forEach(y => {
+          if (appData[y] && appData[y][sheet]) delete appData[y][sheet][category];
+          if (appSections[y]) delete appSections[y][category];
+          if (appBudgets[y] && appBudgets[y][sheet]) delete appBudgets[y][sheet][category];
+        });
+
+        saveAllStorage();
+        renderAll();
+        closeModal('deleteRowModal');
+
+        if (gasUrl) {
+          let queuedAny = false;
+          let lastErr = '';
+          for (const y of targetYears) {
+            const payload = { action: 'deleteRow', year: y, sheet, category };
+            try {
+              await postToGas(payload);
+            } catch (err) {
+              enqueueOperation(payload);
+              queuedAny = true;
+              lastErr = err.message;
+            }
+          }
+          if (queuedAny) {
+            showSnackbar(`Borttagning köad · ${lastErr}`, 'cloud_off');
+          } else {
+            setSyncStatus('ok', 'Synkad med Sheets');
+            showSnackbar('Rad borttagen i Google Sheets', 'check_circle');
+          }
+        } else {
+          showSnackbar('Rad borttagen lokalt', 'check_circle');
         }
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Ta bort';
       }
     }
+
+    // =========================================================================
+    // REDIGERA & TA BORT LOGGPOSTER
+    // =========================================================================
+
+    function findLogById(logId) {
+      return (appLogs[selectedYear] || []).find(l => String(l.id) === String(logId));
+    }
+
+    function populateEditLogCategories(defaultCat) {
+      const sheet = document.getElementById('editLogSheet').value;
+      const catSel = document.getElementById('editLogCategory');
+      const keys = Object.keys((appData[selectedYear] && appData[selectedYear][sheet]) || {}).filter(k => !isProtectedLabel(k));
+      if (defaultCat && !keys.includes(defaultCat)) keys.unshift(defaultCat);
+      catSel.innerHTML = keys.map(k => `<option value="${escapeHtml(k)}">${escapeHtml(k)}</option>`).join('');
+      if (defaultCat) catSel.value = defaultCat;
+    }
+
+    function openEditLogModal(logId) {
+      const item = findLogById(logId);
+      if (!item) return;
+      pendingEditLog = item;
+
+      document.getElementById('editLogDate').value = item.date || new Date().toISOString().slice(0, 10);
+      const monthSel = document.getElementById('editLogMonth');
+      monthSel.innerHTML = MONTHS.map(m => `<option value="${m}">${m}</option>`).join('');
+      monthSel.value = MONTHS.includes(item.month) ? item.month : MONTHS[new Date().getMonth()];
+
+      document.getElementById('editLogSheet').value = ['Privatekonomi', 'Abonnemang', 'Bil'].includes(item.sheet) ? item.sheet : 'Privatekonomi';
+      populateEditLogCategories(item.category);
+      document.getElementById('editLogAmount').value = item.amount;
+      document.getElementById('editLogVendor').value = item.vendor || '';
+
+      document.getElementById('editLogModal').classList.remove('hidden');
+    }
+
+    async function handleEditLogSubmit(e) {
+      e.preventDefault();
+      if (!pendingEditLog) return;
+      const btn = document.getElementById('editLogSubmitBtn');
+      if (btn.disabled) return;
+      btn.disabled = true;
+      btn.textContent = 'Sparar...';
+
+      try {
+        const old = { ...pendingEditLog };
+        const newDate = document.getElementById('editLogDate').value;
+        const newMonth = document.getElementById('editLogMonth').value;
+        const newSheet = document.getElementById('editLogSheet').value;
+        const newCategory = document.getElementById('editLogCategory').value;
+        const newAmount = Math.round(Number(document.getElementById('editLogAmount').value));
+        const newVendor = document.getElementById('editLogVendor').value.trim();
+
+        // Justera lokala månadsceller
+        const oldIdx = MONTHS.indexOf(old.month);
+        const newIdx = MONTHS.indexOf(newMonth);
+        if (old.sheet && old.category && oldIdx >= 0 && appData[selectedYear]?.[old.sheet]?.[old.category]) {
+          appData[selectedYear][old.sheet][old.category][oldIdx] = (Number(appData[selectedYear][old.sheet][old.category][oldIdx]) || 0) - (Number(old.amount) || 0);
+        }
+        if (newSheet && newCategory && newIdx >= 0) {
+          appData[selectedYear][newSheet] = appData[selectedYear][newSheet] || {};
+          appData[selectedYear][newSheet][newCategory] = appData[selectedYear][newSheet][newCategory] || Array(12).fill(0);
+          appData[selectedYear][newSheet][newCategory][newIdx] = (Number(appData[selectedYear][newSheet][newCategory][newIdx]) || 0) + newAmount;
+        }
+
+        // Uppdatera loggposten lokalt
+        pendingEditLog.date = newDate;
+        pendingEditLog.month = newMonth;
+        pendingEditLog.sheet = newSheet;
+        pendingEditLog.category = newCategory;
+        pendingEditLog.amount = newAmount;
+        pendingEditLog.vendor = newVendor;
+
+        saveAllStorage();
+        renderAll();
+        if (currentDetailContext) openDetailModal(currentDetailContext.sheet, currentDetailContext.category);
+        closeModal('editLogModal');
+
+        const payload = {
+          action: 'editLog',
+          year: selectedYear,
+          logId: old.id,
+          rowNumber: old.rowNumber,
+          date: newDate,
+          month: newMonth,
+          sheet: newSheet,
+          category: newCategory,
+          amount: newAmount,
+          vendor: newVendor
+        };
+
+        if (gasUrl) {
+          try {
+            await postToGas(payload);
+            setSyncStatus('ok', 'Synkad med Sheets');
+            showSnackbar('Loggpost uppdaterad i Google Sheets', 'check_circle');
+          } catch (err) {
+            enqueueOperation(payload);
+            showSnackbar(`Ändring sparad i kö · ${err.message}`, 'cloud_off');
+          }
+        } else {
+          showSnackbar('Loggpost uppdaterad lokalt', 'check_circle');
+        }
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Spara ändring';
+      }
+    }
+
+    function openDeleteLogModal(logId) {
+      const item = findLogById(logId);
+      if (!item) return;
+      pendingDeleteLog = item;
+      document.getElementById('deleteLogText').textContent = `Ta bort "${item.vendor || item.category}" (${formatKr(item.amount)}, ${item.date || item.month})?`;
+      document.getElementById('deleteLogRevert').checked = true;
+      document.getElementById('deleteLogModal').classList.remove('hidden');
+    }
+
+    async function confirmDeleteLog() {
+      if (!pendingDeleteLog) return;
+      const btn = document.getElementById('deleteLogConfirmBtn');
+      if (btn.disabled) return;
+      btn.disabled = true;
+      btn.textContent = 'Tar bort...';
+
+      try {
+        const item = { ...pendingDeleteLog };
+        const revert = document.getElementById('deleteLogRevert').checked;
+
+        if (revert && item.sheet && item.category && MONTHS.includes(item.month)) {
+          const mIdx = MONTHS.indexOf(item.month);
+          if (appData[selectedYear]?.[item.sheet]?.[item.category]) {
+            appData[selectedYear][item.sheet][item.category][mIdx] = (Number(appData[selectedYear][item.sheet][item.category][mIdx]) || 0) - (Number(item.amount) || 0);
+          }
+        }
+
+        appLogs[selectedYear] = (appLogs[selectedYear] || []).filter(l => String(l.id) !== String(item.id));
+        saveAllStorage();
+        renderAll();
+        if (currentDetailContext) openDetailModal(currentDetailContext.sheet, currentDetailContext.category);
+        closeModal('deleteLogModal');
+
+        const payload = {
+          action: 'deleteLog',
+          year: selectedYear,
+          logId: item.id,
+          rowNumber: item.rowNumber,
+          revert
+        };
+
+        if (gasUrl) {
+          try {
+            await postToGas(payload);
+            setSyncStatus('ok', 'Synkad med Sheets');
+            showSnackbar('Loggpost borttagen i Google Sheets', 'check_circle');
+          } catch (err) {
+            enqueueOperation(payload);
+            showSnackbar(`Borttagning köad · ${err.message}`, 'cloud_off');
+          }
+        } else {
+          showSnackbar('Loggpost borttagen lokalt', 'check_circle');
+        }
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Ta bort';
+      }
+    }
+
+    // =========================================================================
+    // KOPIERA FASTA POSTER MELLAN MÅNADER
+    // =========================================================================
+
+    function openCopyMonthModal() {
+      const currentIdx = selectedMonth === 'ALL' ? new Date().getMonth() : MONTHS.indexOf(selectedMonth);
+      const prevIdx = Math.max(0, currentIdx - 1);
+
+      const srcSel = document.getElementById('copySourceMonth');
+      srcSel.innerHTML = MONTHS.map(m => `<option value="${m}">${m} ${escapeHtml(selectedYear)}</option>`).join('');
+      srcSel.value = MONTHS[prevIdx];
+
+      const dstSel = document.getElementById('copyTargetMode');
+      dstSel.innerHTML = `
+        <option value="REST">Alla återstående månader efter källmånad</option>
+        ${MONTHS.map(m => `<option value="${m}">${m} ${escapeHtml(selectedYear)}</option>`).join('')}
+      `;
+      dstSel.value = currentIdx !== prevIdx ? MONTHS[currentIdx] : 'REST';
+
+      renderCopyMonthPreview();
+      document.getElementById('copyMonthModal').classList.remove('hidden');
+    }
+
+    function isFixedCategory(sheet, category) {
+      if (sheet === 'Abonnemang') return true;
+      if (sheet === 'Privatekonomi') {
+        const sec = findSectionKeyForCategory(category, selectedYear);
+        return sec === 'inkomster' || sec === 'boende' || sec === 'sparande';
+      }
+      return false;
+    }
+
+    function renderCopyMonthPreview() {
+      const srcMonth = document.getElementById('copySourceMonth').value;
+      const srcIdx = MONTHS.indexOf(srcMonth);
+      const yd = appData[selectedYear] || {};
+      const rows = [];
+
+      ['Privatekonomi', 'Abonnemang', 'Bil'].forEach(sh => {
+        Object.entries(yd[sh] || {}).forEach(([cat, arr]) => {
+          if (isProtectedLabel(cat)) return;
+          const val = Number(arr[srcIdx]) || 0;
+          if (val === 0) return;
+          rows.push({ sheet: sh, category: cat, val, fixed: isFixedCategory(sh, cat) });
+        });
+      });
+
+      const listEl = document.getElementById('copyItemsList');
+      if (!rows.length) {
+        listEl.innerHTML = `<div class="p-4 text-center text-xs text-slate-400">Inga poster med belopp hittades i ${escapeHtml(srcMonth)} ${escapeHtml(selectedYear)}.</div>`;
+        return;
+      }
+
+      listEl.innerHTML = rows.map(r => `
+        <label class="flex items-center justify-between gap-2 bg-slate-800/50 border border-slate-800 rounded-xl px-3 py-2 cursor-pointer hover:bg-slate-800">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <input type="checkbox" ${r.fixed ? 'checked' : ''} data-copy-sheet="${escapeHtml(r.sheet)}" data-copy-cat="${escapeHtml(r.category)}" data-copy-fixed="${r.fixed ? '1' : '0'}" class="copy-item-cb rounded bg-slate-900 border-slate-600 text-sky-500" />
+            <div class="min-w-0">
+              <div class="text-xs font-medium text-slate-100 truncate">${escapeHtml(r.category)}</div>
+              <div class="text-[10px] text-slate-400">${escapeHtml(r.sheet)}${r.fixed ? ' · Fast post' : ''}</div>
+            </div>
+          </div>
+          <span class="text-xs font-semibold text-sky-300 shrink-0">${formatKr(r.val)}</span>
+        </label>
+      `).join('');
+    }
+
+    function selectCopyPreset(preset) {
+      document.querySelectorAll('.copy-item-cb').forEach(cb => {
+        if (preset === 'all') cb.checked = true;
+        else if (preset === 'none') cb.checked = false;
+        else cb.checked = cb.dataset.copyFixed === '1';
+      });
+    }
+
+    async function handleCopyMonthSubmit() {
+      const btn = document.getElementById('copyMonthSubmitBtn');
+      if (btn.disabled) return;
+
+      const sourceMonth = document.getElementById('copySourceMonth').value;
+      const targetMode = document.getElementById('copyTargetMode').value;
+      const onlyIfEmpty = document.getElementById('copyOnlyEmpty').checked;
+      const srcIdx = MONTHS.indexOf(sourceMonth);
+      const targetMonths = targetMode === 'REST'
+        ? MONTHS.slice(srcIdx + 1)
+        : [targetMode].filter(m => m !== sourceMonth);
+
+      const items = [];
+      document.querySelectorAll('.copy-item-cb:checked').forEach(cb => {
+        items.push({ sheet: cb.dataset.copySheet, category: cb.dataset.copyCat });
+      });
+
+      if (!items.length || !targetMonths.length) {
+        showSnackbar('Välj minst en post och en annan målmånad', 'info');
+        return;
+      }
+
+      btn.disabled = true;
+      btn.textContent = 'Kopierar...';
+
+      try {
+        let localCopied = 0;
+        items.forEach(({ sheet, category }) => {
+          const arr = appData[selectedYear]?.[sheet]?.[category];
+          if (!arr) return;
+          const val = Number(arr[srcIdx]) || 0;
+          if (val === 0) return;
+          targetMonths.forEach(tm => {
+            const tIdx = MONTHS.indexOf(tm);
+            if (onlyIfEmpty && (Number(arr[tIdx]) || 0) !== 0) return;
+            arr[tIdx] = val;
+            localCopied++;
+          });
+        });
+
+        saveAllStorage();
+        renderAll();
+        closeModal('copyMonthModal');
+
+        const payload = { action: 'copyMonth', year: selectedYear, sourceMonth, targetMonths, items, onlyIfEmpty };
+        if (gasUrl) {
+          try {
+            const res = await postToGas(payload);
+            setSyncStatus('ok', 'Synkad med Sheets');
+            showSnackbar(`Kopierade ${res.result?.copiedCells ?? localCopied} celler i Google Sheets`, 'check_circle');
+          } catch (err) {
+            enqueueOperation(payload);
+            showSnackbar(`Kopierat lokalt (${localCopied} celler), köat för synk`, 'cloud_off');
+          }
+        } else {
+          showSnackbar(`Kopierade ${localCopied} celler lokalt`, 'check_circle');
+        }
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Kopiera markerade poster';
+      }
+    }
+
+    // =========================================================================
+    // MANUELL GMAIL-IMPORT FRÅN WEBBAPPEN
+    // =========================================================================
+
+    async function triggerGmailImport() {
+      if (!gasUrl) {
+        showSnackbar('Koppla Google Apps Script i Inställningar först', 'info');
+        openSettingsModal();
+        return;
+      }
+      const btn = document.getElementById('gmailImportBtn');
+      if (btn.disabled) return;
+      btn.disabled = true;
+      const origHtml = btn.innerHTML;
+      btn.innerHTML = '<span class="material-icons-round text-base spin-icon">sync</span> Hämtar...';
+
+      try {
+        const res = await postToGas({ action: 'importGmail', sendEmail: false });
+        const count = res.result?.importedCount || 0;
+        if (count > 0) {
+          showSnackbar(`Importerade ${count} nya Gmail-kvitton! Synkar...`, 'check_circle');
+          await syncFromGoogleSheets({ silent: true });
+        } else {
+          showSnackbar('Inga nya Gmail-kvitton hittades senaste 14 dagarna', 'mail');
+        }
+      } catch (err) {
+        showSnackbar(`Gmail-import misslyckades: ${err.message}`, 'error');
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = origHtml;
+      }
+    }
+
+    // =========================================================================
+    // BANK-CSV-IMPORT (SVENSKA BANKER)
+    // =========================================================================
+
+    function openCsvImportModal() {
+      document.getElementById('csvFileInput').value = '';
+      csvParsedRaw = null;
+      csvPreviewRows = [];
+      document.getElementById('csvColumnConfig').classList.add('hidden');
+      document.getElementById('csvPreviewWrap').innerHTML = '<div class="p-6 text-center text-xs text-slate-400">Ladda upp en CSV-fil för att förhandsgranska och kategorisera transaktioner.</div>';
+      document.getElementById('csvSummaryText').textContent = '0 rader markerade';
+      document.getElementById('csvImportSubmitBtn').disabled = true;
+      document.getElementById('csvImportModal').classList.remove('hidden');
+    }
+
+    function parseCsvLine(line, delimiter) {
+      const cells = [];
+      let cur = '';
+      let inQuotes = false;
+      for (let i = 0; i < line.length; i++) {
+        const ch = line[i];
+        if (ch === '"') {
+          if (inQuotes && line[i + 1] === '"') { cur += '"'; i++; }
+          else inQuotes = !inQuotes;
+        } else if (ch === delimiter && !inQuotes) {
+          cells.push(cur.trim());
+          cur = '';
+        } else {
+          cur += ch;
+        }
+      }
+      cells.push(cur.trim());
+      return cells;
+    }
+
+    function parseSwedishAmount(raw) {
+      if (raw === null || raw === undefined) return NaN;
+      let s = String(raw).trim().replace(/\u00A0/g, '').replace(/\s+/g, '').replace(/kr|sek/gi, '');
+      if (s.includes(',') && s.includes('.')) {
+        if (s.lastIndexOf(',') > s.lastIndexOf('.')) s = s.replace(/\./g, '').replace(',', '.');
+        else s = s.replace(/,/g, '');
+      } else if (s.includes(',')) {
+        s = s.replace(',', '.');
+      }
+      return parseFloat(s);
+    }
+
+    function guessCategoryForTransaction(desc, amount) {
+      const d = String(desc || '').toLowerCase();
+      if (amount > 0 && (d.includes('lön') || d.includes('salary'))) return { sheet: 'Privatekonomi', category: 'Lön' };
+      if (d.includes('foodora pro')) return { sheet: 'Abonnemang', category: 'Foodora PRO' };
+      if (d.includes('foodora') || d.includes('wolt') || d.includes('uber eats') || d.includes('max ') || d.includes('mcdonalds')) return { sheet: 'Privatekonomi', category: 'Hämtmat (Foodora / Wolt)' };
+      if (d.includes('ica') || d.includes('coop') || d.includes('willys') || d.includes('hemköp') || d.includes('lidl') || d.includes('city gross') || d.includes('mathem')) return { sheet: 'Privatekonomi', category: 'Mat & dagligvaror' };
+      if (d.includes('hyra') || d.includes('bostad') || d.includes('brf') || d.includes('heimstaden') || d.includes('riksbyggen') || d.includes('hsb')) return { sheet: 'Privatekonomi', category: 'Hyra / avgift' };
+      if (d.includes('vattenfall') || d.includes('e.on') || d.includes('ellevio') || d.includes('fortum') || d.includes('tibber') || d.includes('greenely')) return { sheet: 'Privatekonomi', category: 'El' };
+      if (d.includes('bahnhof') || d.includes('telia') || d.includes('tele2') || d.includes('bredband')) return { sheet: 'Abonnemang', category: 'Bredband' };
+      if (d.includes('google') || d.includes('gemini')) return { sheet: 'Abonnemang', category: 'Gemini Pro' };
+      if (d.includes('nabu casa')) return { sheet: 'Abonnemang', category: 'Home Assistant Link' };
+      if (d.includes('bolt') || d.includes('uber') || d.includes('sl ') || d.includes('västtrafik') || d.includes('skånetrafiken') || d.includes('sj ')) return { sheet: 'Bil', category: 'Kollektivtrafik / taxi' };
+      if (d.includes('carspect') || d.includes('bilprovning') || d.includes('besikta')) return { sheet: 'Bil', category: 'Besiktning' };
+      if (d.includes('vparts') || d.includes('mekonomen') || d.includes('biltema') || d.includes('verkstad')) return { sheet: 'Bil', category: 'Service / reparation' };
+      if (d.includes('avanza') || d.includes('nordnet') || d.includes('lysa')) return { sheet: 'Privatekonomi', category: 'ISK / fonder' };
+      return { sheet: 'Privatekonomi', category: 'Övriga inköp' };
+    }
+
+    function handleCsvFileUpload(e) {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = () => {
+        let text = String(reader.result || '');
+        // Om filen innehåller trasiga svenska tecken (ISO-8859-1) läs om som Windows-1252
+        if (text.includes('\uFFFD')) {
+          const fallbackReader = new FileReader();
+          fallbackReader.onload = () => parseCsvText(String(fallbackReader.result || ''));
+          fallbackReader.readAsText(file, 'windows-1252');
+          return;
+        }
+        parseCsvText(text);
+      };
+      reader.readAsText(file, 'utf-8');
+    }
+
+    function parseCsvText(text) {
+      const lines = text.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+      if (lines.length < 2) {
+        showSnackbar('CSV-filen verkar vara tom', 'error');
+        return;
+      }
+
+      // Hitta rubrikrad (vissa banker som Swedbank har 1-2 metarader före rubriken)
+      let headerIdx = 0;
+      for (let i = 0; i < Math.min(5, lines.length); i++) {
+        const l = lines[i].toLowerCase();
+        if (l.includes('belopp') || l.includes('amount') || l.includes('datum') || l.includes('date')) {
+          headerIdx = i;
+          break;
+        }
+      }
+
+      const headerLine = lines[headerIdx];
+      const semiCount = (headerLine.match(/;/g) || []).length;
+      const commaCount = (headerLine.match(/,/g) || []).length;
+      const tabCount = (headerLine.match(/\t/g) || []).length;
+      const delimiter = tabCount > semiCount && tabCount > commaCount ? '\t' : (semiCount >= commaCount ? ';' : ',');
+
+      const headers = parseCsvLine(headerLine, delimiter);
+      const dataRows = lines.slice(headerIdx + 1).map(l => parseCsvLine(l, delimiter)).filter(r => r.length >= 2);
+
+      csvParsedRaw = { headers, dataRows };
+
+      const colOpts = headers.map((h, i) => `<option value="${i}">${escapeHtml(h || `Kolumn ${i + 1}`)}</option>`).join('');
+      const dateSel = document.getElementById('csvColDate');
+      const descSel = document.getElementById('csvColDesc');
+      const amtSel = document.getElementById('csvColAmount');
+      dateSel.innerHTML = colOpts;
+      descSel.innerHTML = colOpts;
+      amtSel.innerHTML = colOpts;
+
+      const findCol = patterns => headers.findIndex(h => patterns.some(p => h.toLowerCase().includes(p)));
+      const dIdx = findCol(['transaktionsdag', 'bokföringsdag', 'datum', 'date', 'started']);
+      const tIdx = findCol(['beskrivning', 'text', 'rubrik', 'meddelande', 'description', 'mottagare']);
+      const aIdx = findCol(['belopp', 'amount', 'summa']);
+
+      dateSel.value = String(dIdx >= 0 ? dIdx : 0);
+      descSel.value = String(tIdx >= 0 ? tIdx : Math.min(1, headers.length - 1));
+      amtSel.value = String(aIdx >= 0 ? aIdx : Math.min(2, headers.length - 1));
+
+      document.getElementById('csvColumnConfig').classList.remove('hidden');
+      rebuildCsvPreview();
+    }
+
+    function getAllCategoryOptionsForYear(year) {
+      const opts = [];
+      const yd = appData[year] || {};
+      ['Privatekonomi', 'Abonnemang', 'Bil'].forEach(sh => {
+        Object.keys(yd[sh] || {}).forEach(cat => {
+          if (!isProtectedLabel(cat)) opts.push({ sheet: sh, category: cat, value: `${sh}|||${cat}` });
+        });
+      });
+      return opts;
+    }
+
+    function rebuildCsvPreview() {
+      if (!csvParsedRaw) return;
+      const dCol = Number(document.getElementById('csvColDate').value);
+      const tCol = Number(document.getElementById('csvColDesc').value);
+      const aCol = Number(document.getElementById('csvColAmount').value);
+      const onlyExpenses = document.getElementById('csvOnlyExpenses').checked;
+      const catOpts = getAllCategoryOptionsForYear(selectedYear);
+
+      csvPreviewRows = [];
+      csvParsedRaw.dataRows.forEach((cols, idx) => {
+        const rawDate = String(cols[dCol] || '').trim().slice(0, 10);
+        const desc = String(cols[tCol] || '').trim();
+        const rawAmt = parseSwedishAmount(cols[aCol]);
+        if (!desc || isNaN(rawAmt) || rawAmt === 0) return;
+        if (onlyExpenses && rawAmt > 0) return;
+
+        // Matcha budgetår & månad från datum (tar hänsyn till brytdag & decemberlön)
+        const guessed = guessCategoryForTransaction(desc, rawAmt);
+        const exactMatch = catOpts.find(o => o.sheet === guessed.sheet && o.category.toLowerCase() === guessed.category.toLowerCase());
+        const fallbackOpt = catOpts[0] || { sheet: 'Privatekonomi', category: 'Övriga inköp' };
+        const chosen = exactMatch || fallbackOpt;
+        const isSal = isSalaryCategory(chosen.sheet, chosen.category, selectedYear);
+
+        let dateStr = rawDate;
+        let month = selectedMonth === 'ALL' ? getBudgetPeriodForDate(new Date(), isSal).month : selectedMonth;
+        let targetYear = selectedYear;
+        if (/^\d{4}-\d{2}-\d{2}/.test(rawDate)) {
+          const period = getBudgetPeriodForDate(rawDate, isSal);
+          month = period.month;
+          if (availableYears.includes(period.year)) targetYear = period.year;
+        } else {
+          dateStr = new Date().toISOString().slice(0, 10);
+        }
+
+        csvPreviewRows.push({
+          idx,
+          checked: true,
+          date: dateStr,
+          month,
+          year: targetYear,
+          vendor: desc,
+          amount: Math.round(Math.abs(rawAmt)),
+          sheet: chosen.sheet,
+          category: chosen.category
+        });
+      });
+
+      const wrap = document.getElementById('csvPreviewWrap');
+      if (!csvPreviewRows.length) {
+        wrap.innerHTML = '<div class="p-6 text-center text-xs text-slate-400">Inga transaktioner hittades med valda kolumner/filter.</div>';
+        updateCsvSummary();
+        return;
+      }
+
+      const selectOptionsHtml = catOpts.map(o => `<option value="${escapeHtml(o.value)}">${escapeHtml(o.sheet)} / ${escapeHtml(o.category)}</option>`).join('');
+      wrap.innerHTML = csvPreviewRows.map((row, i) => `
+        <div class="p-2.5 flex flex-wrap sm:flex-nowrap items-center gap-2 text-xs hover:bg-slate-800/40">
+          <input type="checkbox" checked onchange="toggleCsvRow(${i}, this.checked)" class="rounded bg-slate-800 border-slate-600 text-sky-500 shrink-0" />
+          <div class="w-20 text-slate-400 shrink-0">${escapeHtml(row.date)}</div>
+          <div class="flex-1 min-w-[140px] truncate text-slate-100" title="${escapeHtml(row.vendor)}">${escapeHtml(row.vendor)}</div>
+          <select onchange="changeCsvRowCategory(${i}, this.value)" class="bg-slate-800 border border-slate-700 rounded-lg px-2 py-1 text-[11px] max-w-[210px]">
+            ${selectOptionsHtml}
+          </select>
+          <div class="w-20 text-right font-semibold text-sky-300 shrink-0">${formatKr(row.amount)}</div>
+        </div>
+      `).join('');
+
+      // Sätt valt kategorivärde på varje dropdown
+      const selects = wrap.querySelectorAll('select');
+      csvPreviewRows.forEach((row, i) => {
+        if (selects[i]) selects[i].value = `${row.sheet}|||${row.category}`;
+      });
+      updateCsvSummary();
+    }
+
+    function toggleCsvRow(i, checked) {
+      if (csvPreviewRows[i]) csvPreviewRows[i].checked = checked;
+      updateCsvSummary();
+    }
+
+    function changeCsvRowCategory(i, val) {
+      const [sheet, category] = String(val).split('|||');
+      if (csvPreviewRows[i] && sheet && category) {
+        csvPreviewRows[i].sheet = sheet;
+        csvPreviewRows[i].category = category;
+      }
+    }
+
+    function updateCsvSummary() {
+      const selected = csvPreviewRows.filter(r => r.checked);
+      const sum = selected.reduce((acc, r) => acc + r.amount, 0);
+      document.getElementById('csvSummaryText').textContent = `${selected.length} av ${csvPreviewRows.length} rader markerade · Totalt ${formatKr(sum)}`;
+      document.getElementById('csvImportSubmitBtn').disabled = selected.length === 0;
+    }
+
+    async function handleCsvImportSubmit() {
+      const selected = csvPreviewRows.filter(r => r.checked);
+      if (!selected.length) return;
+      const btn = document.getElementById('csvImportSubmitBtn');
+      btn.disabled = true;
+      btn.textContent = 'Importerar...';
+
+      try {
+        const byYear = {};
+        selected.forEach(r => {
+          const y = availableYears.includes(r.year) ? r.year : selectedYear;
+          byYear[y] = byYear[y] || [];
+          byYear[y].push({
+            id: generateLocalLogId(),
+            date: r.date,
+            month: r.month,
+            vendor: r.vendor,
+            sheet: r.sheet,
+            category: r.category,
+            amount: r.amount,
+            source: 'CSV'
+          });
+        });
+
+        let totalCount = 0;
+        Object.entries(byYear).forEach(([y, entries]) => {
+          appLogs[y] = appLogs[y] || [];
+          entries.forEach(e => {
+            const mIdx = MONTHS.indexOf(e.month);
+            if (mIdx >= 0 && appData[y]?.[e.sheet]?.[e.category]) {
+              appData[y][e.sheet][e.category][mIdx] = (Number(appData[y][e.sheet][e.category][mIdx]) || 0) + e.amount;
+            }
+            appLogs[y].unshift({ ...e, mode: 'add' });
+            totalCount++;
+          });
+        });
+
+        saveAllStorage();
+        renderAll();
+        closeModal('csvImportModal');
+
+        if (gasUrl) {
+          let queuedAny = false;
+          for (const [y, entries] of Object.entries(byYear)) {
+            const payload = { action: 'batchImport', year: y, entries };
+            try {
+              await postToGas(payload);
+            } catch (err) {
+              enqueueOperation(payload);
+              queuedAny = true;
+            }
+          }
+          if (queuedAny) {
+            showSnackbar(`Importerade ${totalCount} rader lokalt, köade för synk`, 'cloud_off');
+          } else {
+            setSyncStatus('ok', 'Synkad med Sheets');
+            showSnackbar(`Importerade ${totalCount} banktransaktioner till Sheets`, 'check_circle');
+          }
+        } else {
+          showSnackbar(`Importerade ${totalCount} transaktioner lokalt`, 'check_circle');
+        }
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Importera markerade';
+      }
+    }
+
+    // =========================================================================
+    // INSTÄLLNINGAR, SYNK & EXPORT
+    // =========================================================================
 
     function openSettingsModal() {
       document.getElementById('gasUrlInput').value = gasUrl;
+      document.getElementById('apiTokenInput').value = apiToken;
+      document.getElementById('paydayCutoffInput').value = paydayCutoffDay;
+      document.getElementById('earlyDecPaydayInput').checked = earlyDecPayday;
       document.getElementById('settingsError').classList.add('hidden');
+      updateAuthBanner();
+      updatePaydayPreview();
+      updateQueueStatusUI();
       document.getElementById('settingsModal').classList.remove('hidden');
     }
 
-    function closeSettingsModal() {
-      document.getElementById('settingsModal').classList.add('hidden');
+    function updatePaydayPreview() {
+      const el = document.getElementById('paydayPreviewText');
+      if (!el) return;
+      const rawCutoff = Math.min(28, Math.max(1, Math.floor(Number(document.getElementById('paydayCutoffInput').value) || 1)));
+      const rawEarly = document.getElementById('earlyDecPaydayInput').checked;
+      if (rawCutoff <= 1) {
+        el.textContent = 'Vanlig kalendermånad (1:a – sista dagen i månaden).';
+        return;
+      }
+      const yr = new Date().getFullYear();
+      let decDay = rawEarly ? Math.min(rawCutoff, 23) : rawCutoff;
+      const dow = new Date(yr, 11, decDay).getDay();
+      if (dow === 6) decDay -= 1;
+      else if (dow === 0) decDay -= 2;
+      el.textContent = `Utgifter fr.o.m. den ${rawCutoff}:e → nästa månad. Decemberlön ${yr} fr.o.m. ${decDay} dec → Jan ${yr + 1}.`;
+    }
+
+    function toggleTokenVisibility() {
+      const inp = document.getElementById('apiTokenInput');
+      const icon = document.getElementById('tokenVisIcon');
+      if (inp.type === 'password') {
+        inp.type = 'text';
+        icon.textContent = 'visibility_off';
+      } else {
+        inp.type = 'password';
+        icon.textContent = 'visibility';
+      }
+    }
+
+    function updateAuthBanner() {
+      const banner = document.getElementById('authStatusBanner');
+      if (serverAuthEnabled === true) {
+        banner.className = 'mt-2 text-[11px] rounded-lg p-2 bg-emerald-950/60 border border-emerald-800/60 text-emerald-300';
+        banner.textContent = 'API-nyckel är aktiv på servern – din ekonomi är skyddad.';
+      } else if (serverAuthEnabled === false && gasUrl) {
+        banner.className = 'mt-2 text-[11px] rounded-lg p-2 bg-amber-950/60 border border-amber-800/60 text-amber-200';
+        banner.textContent = 'Tips: Kör setupApiToken() i Google Apps Script och klistra in nyckeln här för att skydda din Web App URL.';
+      } else {
+        banner.className = 'hidden';
+      }
     }
 
     async function saveSettingsAndSync() {
       gasUrl = document.getElementById('gasUrlInput').value.trim();
+      apiToken = document.getElementById('apiTokenInput').value.trim();
+      const rawCutoff = Number(document.getElementById('paydayCutoffInput').value);
+      paydayCutoffDay = Number.isFinite(rawCutoff) && rawCutoff >= 1 && rawCutoff <= 28 ? Math.floor(rawCutoff) : 25;
+      earlyDecPayday = document.getElementById('earlyDecPaydayInput').checked;
+
       localStorage.setItem(URL_KEY, gasUrl);
-      closeSettingsModal();
+      localStorage.setItem(TOKEN_KEY, apiToken);
+      localStorage.setItem(PAYDAY_CUTOFF_KEY, String(paydayCutoffDay));
+      localStorage.setItem(EARLY_DEC_KEY, String(earlyDecPayday));
+      closeModal('settingsModal');
+      renderAll();
+
       if (gasUrl) {
-        await syncFromGoogleSheets();
+        try {
+          await postToGas({ action: 'saveSettings', paydayCutoffDay, earlyDecPayday });
+        } catch (_) {}
+        await syncFromGoogleSheets({ silent: false });
       } else {
+        serverAuthEnabled = null;
         setSyncStatus('local', 'Lokal');
+        showSnackbar('Inställningar sparade lokalt', 'check_circle');
       }
     }
 
-    async function syncFromGoogleSheets() {
+    async function syncFromGoogleSheets({ silent = false, openSettingsIfMissing = false } = {}) {
       if (!gasUrl) {
-        openSettingsModal();
+        if (openSettingsIfMissing) openSettingsModal();
         return;
       }
+      if (isSyncing) return;
+      isSyncing = true;
+
+      const icon = document.getElementById('syncBtnIcon');
+      icon.classList.add('spin-icon');
       const errBox = document.getElementById('settingsError');
+
       try {
+        // Skicka ev. offline-kö FÖRST så lokala ändringar aldrig skrivs över!
+        if (pendingQueue.length > 0) {
+          const flushed = await flushPendingQueue({ notify: !silent });
+          if (!flushed) {
+            if (!silent) showSnackbar('Väntar med att hämta från Sheets tills offline-kön synkats', 'warning');
+            return;
+          }
+        }
+
         setSyncStatus('warn', 'Synkar...');
-        const res = await fetch(`${gasUrl}?t=${Date.now()}`);
+        const sep = gasUrl.includes('?') ? '&' : '?';
+        const tokenParam = apiToken ? `&token=${encodeURIComponent(apiToken)}` : '';
+        const res = await fetch(`${gasUrl}${sep}t=${Date.now()}${tokenParam}`);
         const json = await res.json();
         if (json.status !== 'ok' || !json.data) throw new Error(json.message || 'Oväntat svar från Apps Script');
 
-        ['2026', '2027'].forEach(y => {
+        if (typeof json.authEnabled === 'boolean') serverAuthEnabled = json.authEnabled;
+        const years = Array.isArray(json.years) && json.years.length ? json.years : Object.keys(json.data);
+
+        years.forEach(y => {
           if (!json.data[y]) return;
           appData[y] = appData[y] || { Privatekonomi: {}, Abonnemang: {}, Bil: {} };
+          appSections[y] = appSections[y] || {};
+
           ['Privatekonomi', 'Abonnemang', 'Bil'].forEach(sh => {
             const list = json.data[y][sh];
             if (!Array.isArray(list)) return;
@@ -1125,81 +3217,150 @@
             list.forEach(item => {
               if (!item || !item.category) return;
               target[item.category] = MONTHS.map(m => Number((item.values && item.values[m]) || 0));
+              if (sh === 'Privatekonomi' && item.section) {
+                appSections[y][item.category] = item.section;
+              }
             });
             appData[y][sh] = target;
           });
+
           if (Array.isArray(json.data[y].Logg)) {
             appLogs[y] = json.data[y].Logg.slice().reverse();
           }
+          if (json.data[y].Budget && typeof json.data[y].Budget === 'object') {
+            appBudgets[y] = json.data[y].Budget;
+          }
         });
 
-        saveData();
-        saveLogs();
+        saveAllStorage();
         setSyncStatus('ok', 'Synkad med Sheets');
-        showSnackbar('Data hämtad från Google Sheets', 'check_circle');
+        if (!silent) showSnackbar('Data hämtad från Google Sheets', 'check_circle');
         renderAll();
       } catch (err) {
         setSyncStatus('err', 'Synkfel');
         errBox.textContent = err.message;
         errBox.classList.remove('hidden');
-        showSnackbar(`Synkfel: ${err.message}`, 'error');
+        if (!silent) showSnackbar(`Synkfel: ${err.message}`, 'error');
+      } finally {
+        isSyncing = false;
+        icon.classList.remove('spin-icon');
       }
     }
 
-    async function autoSyncOnLoad() {
-      if (!gasUrl) return;
-      try {
-        setSyncStatus('warn', 'Synkar...');
-        const res = await fetch(`${gasUrl}?t=${Date.now()}`);
-        const json = await res.json();
-        if (json.status !== 'ok' || !json.data) throw new Error(json.message || 'Oväntat svar');
+    function exportJsonBackup() {
+      const payload = {
+        exportedAt: new Date().toISOString(),
+        data: appData,
+        logs: appLogs,
+        sections: appSections,
+        budgets: appBudgets
+      };
+      downloadFile(JSON.stringify(payload, null, 2), `privatekonomi-backup-${new Date().toISOString().slice(0, 10)}.json`, 'application/json');
+      showSnackbar('JSON-backup nedladdad', 'download');
+    }
 
-        ['2026', '2027'].forEach(y => {
-          if (!json.data[y]) return;
-          appData[y] = appData[y] || { Privatekonomi: {}, Abonnemang: {}, Bil: {} };
-          ['Privatekonomi', 'Abonnemang', 'Bil'].forEach(sh => {
-            const list = json.data[y][sh];
-            if (!Array.isArray(list)) return;
-            const target = {};
-            list.forEach(item => {
-              if (!item || !item.category) return;
-              target[item.category] = MONTHS.map(m => Number((item.values && item.values[m]) || 0));
-            });
-            appData[y][sh] = target;
-          });
-          if (Array.isArray(json.data[y].Logg)) {
-            appLogs[y] = json.data[y].Logg.slice().reverse();
-          }
-        });
+    function exportLogCsv() {
+      const logs = appLogs[selectedYear] || [];
+      const header = ['Datum', 'Beskrivning', 'Flik', 'Kategori', 'Månad', 'Belopp (kr)', 'Läge', 'Källa'];
+      const esc = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
+      const lines = [header.join(';')];
+      logs.forEach(l => {
+        lines.push([l.date, l.vendor, l.sheet, l.category, l.month, l.amount, l.mode, l.source].map(esc).join(';'));
+      });
+      downloadFile('\uFEFF' + lines.join('\n'), `privatekonomi-logg-${selectedYear}.csv`, 'text/csv;charset=utf-8');
+      showSnackbar(`Logg för ${selectedYear} exporterad som CSV`, 'table_view');
+    }
 
-        saveData();
-        saveLogs();
-        setSyncStatus('ok', 'Synkad med Sheets');
-        renderAll();
-      } catch {
-        setSyncStatus('err', 'Synkfel');
-      }
+    function downloadFile(content, filename, mimeType) {
+      const blob = new Blob([content], { type: mimeType });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
     }
 
     function resetDemoData() {
       appData = structuredClone(DEFAULT_DATA);
       appLogs = { '2026': [], '2027': [] };
-      saveData();
-      saveLogs();
+      appSections = {};
+      appBudgets = structuredClone(DEFAULT_BUDGETS);
+      pendingQueue = [];
+      saveAllStorage();
       renderAll();
       showSnackbar('Demodata återställd', 'refresh');
     }
 
+    // =========================================================================
+    // EVENT-DELEGERING & INITIERING
+    // =========================================================================
+
+    document.addEventListener('click', e => {
+      // Stäng modal vid klick på bakgrunden
+      if (e.target.classList.contains('app-modal')) {
+        closeModal(e.target.id);
+        return;
+      }
+
+      const btn = e.target.closest('[data-action]');
+      if (!btn) return;
+      const action = btn.dataset.action;
+
+      if (action === 'delete-row') {
+        e.stopPropagation();
+        openDeleteRowModal(btn.dataset.sheet, btn.dataset.category);
+      } else if (action === 'detail') {
+        openDetailModal(btn.dataset.sheet, btn.dataset.category);
+      } else if (action === 'edit-log') {
+        e.stopPropagation();
+        openEditLogModal(btn.dataset.logId);
+      } else if (action === 'delete-log') {
+        e.stopPropagation();
+        openDeleteLogModal(btn.dataset.logId);
+      } else if (action === 'quick-entry-cat') {
+        populateEntryCategories(btn.dataset.sheet, btn.dataset.category, document.getElementById('entryMonth').value);
+        renderEntryQuickCats();
+      } else if (action === 'edit-month-cell' && currentDetailContext) {
+        const { sheet, category } = currentDetailContext;
+        const m = btn.dataset.month;
+        closeModal('detailModal');
+        openEntryModal(sheet, category, m);
+      }
+    });
+
+    document.addEventListener('keydown', e => {
+      if (e.key === 'Escape') closeAllModals();
+    });
+
+    function getClosestMonthForYear(year) {
+      const cur = getBudgetPeriodForDate(new Date(), false);
+      const curYear = Number(cur.year);
+      const targetYear = Number(year);
+      if (targetYear > curYear) return 'Jan';
+      if (targetYear < curYear) return 'Dec';
+      return cur.month;
+    }
+
     document.addEventListener('DOMContentLoaded', () => {
+      populateYearSelects();
       const yearSelect = document.getElementById('yearSelect');
-      yearSelect.value = selectedYear;
       yearSelect.addEventListener('change', async () => {
         selectedYear = yearSelect.value;
+        selectedMonth = getClosestMonthForYear(selectedYear);
         renderAll();
-        if (gasUrl) await autoSyncOnLoad();
+        const chip = document.querySelector(`#monthChipsContainer button[data-month="${selectedMonth}"]`);
+        if (chip) chip.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+        if (gasUrl) await syncFromGoogleSheets({ silent: true });
       });
 
-      setSyncStatus(gasUrl ? 'warn' : 'local', gasUrl ? 'Synkar...' : 'Lokal');
+      if (pendingQueue.length > 0) {
+        setSyncStatus('warn', `${pendingQueue.length} osynkad${pendingQueue.length === 1 ? '' : 'e'}`);
+      } else {
+        setSyncStatus(gasUrl ? 'warn' : 'local', gasUrl ? 'Synkar...' : 'Lokal');
+      }
       renderAll();
 
       const activeChip = document.querySelector(`#monthChipsContainer button[data-month="${selectedMonth}"]`);
@@ -1207,7 +3368,7 @@
         activeChip.scrollIntoView({ behavior: 'auto', inline: 'center', block: 'nearest' });
       }
 
-      autoSyncOnLoad();
+      if (gasUrl) syncFromGoogleSheets({ silent: true });
     });
   </script>
 </body>
