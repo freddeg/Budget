@@ -1,0 +1,18 @@
+{
+  "name": "Privatekonomi – Budget & Dashboard",
+  "short_name": "Privatekonomi",
+  "description": "Personlig budget- och utgiftsapp synkad med Google Sheets och Gmail.",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#0f172a",
+  "theme_color": "#0f172a",
+  "lang": "sv",
+  "icons": [
+    {
+      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'%3E%3Crect width='192' height='192' rx='40' fill='%230f172a'/%3E%3Cpath d='M48 66a12 12 0 0 1 12-12h72a12 12 0 0 1 12 12v60a12 12 0 0 1-12 12H60a12 12 0 0 1-12-12V66zm72 21a9 9 0 1 0 0 18h24V87h-24z' fill='%2338bdf8'/%3E%3C/svg%3E",
+      "sizes": "192x192",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
