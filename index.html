@@ -729,13 +729,17 @@
         <div class="pt-3 border-t border-slate-800 space-y-2.5">
           <div class="text-xs font-medium text-slate-300">Lönemånad & brytdag</div>
           <div class="flex items-center justify-between gap-3">
-            <label for="paydayCutoffInput" class="text-xs text-slate-400">Brytdag (poster fr.o.m. denna dag → nästa månad, 1 = kalendermånad)</label>
+            <label for="paydayCutoffInput" class="text-xs text-slate-400">Brytdag Jan–Nov (fr.o.m. denna dag → nästa månad, 1 = kalendermånad)</label>
             <input id="paydayCutoffInput" type="number" min="1" max="28" oninput="updatePaydayPreview()" class="w-16 bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-1.5 text-sm text-center shrink-0" />
           </div>
           <label class="flex items-start gap-2 text-xs text-slate-300 cursor-pointer">
             <input id="earlyDecPaydayInput" type="checkbox" onchange="updatePaydayPreview()" class="mt-0.5 rounded bg-slate-800 border-slate-600 text-sky-500" />
-            <span>Tidigarelägg decemberlön (sista vardagen t.o.m. 23 dec → Januari nästa år)</span>
+            <span>Tidigarelägg brytdag i december (alla utgifter & lön → Januari nästa år)</span>
           </label>
+          <div class="flex items-center justify-between gap-3 pl-5">
+            <label for="decCutoffInput" class="text-xs text-slate-400">Brytdag i december (justeras vid helg)</label>
+            <input id="decCutoffInput" type="number" min="1" max="28" oninput="updatePaydayPreview()" class="w-16 bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-1.5 text-sm text-center shrink-0" />
+          </div>
           <div id="paydayPreviewText" class="text-[11px] text-sky-300 bg-slate-800/60 border border-slate-800 rounded-lg p-2"></div>
         </div>
       </div>
@@ -890,6 +894,7 @@
     const TOKEN_KEY = 'privatekonomi_api_token_v1';
     const PAYDAY_CUTOFF_KEY = 'privatekonomi_payday_cutoff_v1';
     const EARLY_DEC_KEY = 'privatekonomi_early_dec_payday_v1';
+    const DEC_CUTOFF_KEY = 'privatekonomi_dec_cutoff_day_v1';
 
     let appData = loadStorage(STORAGE_KEY, DEFAULT_DATA);
     let appLogs = loadStorage(LOG_KEY, { '2026': [], '2027': [] });
@@ -914,13 +919,24 @@
       return Number.isFinite(v) && v >= 1 && v <= 28 ? Math.floor(v) : 25;
     })();
     let earlyDecPayday = localStorage.getItem(EARLY_DEC_KEY) !== 'false';
+    let decCutoffDay = (() => {
+      const v = Number(localStorage.getItem(DEC_CUTOFF_KEY));
+      return Number.isFinite(v) && v >= 1 && v <= 28 ? Math.floor(v) : 22;
+    })();
     let serverAuthEnabled = null;
 
     function getEffectiveCutoffDay(year, monthIndex, isSalary = false) {
       if (paydayCutoffDay <= 1) return 99;
+      if (monthIndex === 11 && earlyDecPayday) {
+        let day = Math.min(paydayCutoffDay, decCutoffDay);
+        const dow = new Date(year, 11, day).getDay(); // 0=sön, 6=lör
+        if (dow === 6) day -= 1;
+        else if (dow === 0) day -= 2;
+        return day;
+      }
       if (!isSalary) return paydayCutoffDay;
-      let day = (monthIndex === 11 && earlyDecPayday) ? Math.min(paydayCutoffDay, 23) : paydayCutoffDay;
-      const dow = new Date(year, monthIndex, day).getDay(); // 0=sön, 6=lör
+      let day = paydayCutoffDay;
+      const dow = new Date(year, monthIndex, day).getDay();
       if (dow === 6) day -= 1;
       else if (dow === 0) day -= 2;
       return day;
@@ -955,9 +971,12 @@
       const mIdx = MONTHS.indexOf(monthKey);
       if (mIdx < 0) return `${monthKey} ${year}`;
       const prevIdx = (mIdx + 11) % 12;
+      const prevYear = mIdx === 0 ? Number(year) - 1 : Number(year);
+      const startDay = getEffectiveCutoffDay(prevYear, prevIdx, false);
+      const endDay = getEffectiveCutoffDay(Number(year), mIdx, false) - 1;
       const prevMonth = MONTHS[prevIdx].toLowerCase();
       const curMonth = monthKey.toLowerCase();
-      return `${monthKey} ${year} (${paydayCutoffDay} ${prevMonth}–${paydayCutoffDay - 1} ${curMonth})`;
+      return `${monthKey} ${year} (${startDay} ${prevMonth}–${endDay} ${curMonth})`;
     }
 
     let availableYears = getAvailableYears();
@@ -1947,8 +1966,8 @@
       const shifted = period.monthIndex !== dateMonthIdx || period.year !== dateYear;
 
       if (shifted) {
-        const reason = isSal && dateMonthIdx === 11 && earlyDecPayday
-          ? `Decemberlön (fr.o.m. ${period.cutoff} dec)`
+        const reason = dateMonthIdx === 11 && earlyDecPayday
+          ? `Decemberbrytdag (fr.o.m. ${period.cutoff} dec)`
           : isSal
             ? `Lön (fr.o.m. ${period.cutoff}:e)`
             : `Efter den ${paydayCutoffDay - 1}:e`;
@@ -3098,6 +3117,7 @@
       document.getElementById('apiTokenInput').value = apiToken;
       document.getElementById('paydayCutoffInput').value = paydayCutoffDay;
       document.getElementById('earlyDecPaydayInput').checked = earlyDecPayday;
+      document.getElementById('decCutoffInput').value = decCutoffDay;
       document.getElementById('settingsError').classList.add('hidden');
       updateAuthBanner();
       updatePaydayPreview();
@@ -3110,16 +3130,19 @@
       if (!el) return;
       const rawCutoff = Math.min(28, Math.max(1, Math.floor(Number(document.getElementById('paydayCutoffInput').value) || 1)));
       const rawEarly = document.getElementById('earlyDecPaydayInput').checked;
+      const rawDec = Math.min(28, Math.max(1, Math.floor(Number(document.getElementById('decCutoffInput').value) || 22)));
       if (rawCutoff <= 1) {
         el.textContent = 'Vanlig kalendermånad (1:a – sista dagen i månaden).';
         return;
       }
       const yr = new Date().getFullYear();
-      let decDay = rawEarly ? Math.min(rawCutoff, 23) : rawCutoff;
-      const dow = new Date(yr, 11, decDay).getDay();
-      if (dow === 6) decDay -= 1;
-      else if (dow === 0) decDay -= 2;
-      el.textContent = `Utgifter fr.o.m. den ${rawCutoff}:e → nästa månad. Decemberlön ${yr} fr.o.m. ${decDay} dec → Jan ${yr + 1}.`;
+      let decDay = rawEarly ? Math.min(rawCutoff, rawDec) : rawCutoff;
+      if (rawEarly) {
+        const dow = new Date(yr, 11, decDay).getDay();
+        if (dow === 6) decDay -= 1;
+        else if (dow === 0) decDay -= 2;
+      }
+      el.textContent = `Jan–Nov: fr.o.m. den ${rawCutoff}:e → nästa månad. December ${yr}: alla utgifter & lön fr.o.m. ${decDay} dec → Jan ${yr + 1}.`;
     }
 
     function toggleTokenVisibility() {
@@ -3151,19 +3174,22 @@
       gasUrl = document.getElementById('gasUrlInput').value.trim();
       apiToken = document.getElementById('apiTokenInput').value.trim();
       const rawCutoff = Number(document.getElementById('paydayCutoffInput').value);
+      const rawDec = Number(document.getElementById('decCutoffInput').value);
       paydayCutoffDay = Number.isFinite(rawCutoff) && rawCutoff >= 1 && rawCutoff <= 28 ? Math.floor(rawCutoff) : 25;
       earlyDecPayday = document.getElementById('earlyDecPaydayInput').checked;
+      decCutoffDay = Number.isFinite(rawDec) && rawDec >= 1 && rawDec <= 28 ? Math.floor(rawDec) : 22;
 
       localStorage.setItem(URL_KEY, gasUrl);
       localStorage.setItem(TOKEN_KEY, apiToken);
       localStorage.setItem(PAYDAY_CUTOFF_KEY, String(paydayCutoffDay));
       localStorage.setItem(EARLY_DEC_KEY, String(earlyDecPayday));
+      localStorage.setItem(DEC_CUTOFF_KEY, String(decCutoffDay));
       closeModal('settingsModal');
       renderAll();
 
       if (gasUrl) {
         try {
-          await postToGas({ action: 'saveSettings', paydayCutoffDay, earlyDecPayday });
+          await postToGas({ action: 'saveSettings', paydayCutoffDay, earlyDecPayday, decCutoffDay });
         } catch (_) {}
         await syncFromGoogleSheets({ silent: false });
       } else {
