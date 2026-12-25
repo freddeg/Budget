@@ -95,6 +95,19 @@
 
   <!-- Huvudinnehåll -->
   <main class="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 py-5 pb-24 space-y-6">
+    <!-- Banner som bara visas på ny/okopplad enhet -->
+    <div id="connectBanner" class="hidden bg-slate-900 border border-sky-500/30 rounded-2xl p-3.5 sm:p-4 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-start gap-2.5 min-w-0">
+        <span class="material-icons-round text-sky-400 text-xl shrink-0 mt-0.5">link</span>
+        <div class="text-xs sm:text-sm text-slate-300">
+          <strong class="text-white">Visar lokal demodata.</strong> Vill du koppla denna enhet till ditt eget Google Sheet?
+        </div>
+      </div>
+      <button type="button" onclick="openSettingsModal({ showGuide: true })" class="px-3.5 py-1.5 rounded-lg bg-sky-500 hover:bg-sky-400 text-slate-950 font-semibold text-xs transition shrink-0">
+        Visa guide & koppla
+      </button>
+    </div>
+
     <!-- Översikt -->
     <section id="tab-overview" class="space-y-6">
       <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
@@ -726,6 +739,36 @@
           </div>
           <div id="authStatusBanner" class="mt-2 text-[11px] rounded-lg p-2 hidden"></div>
         </div>
+
+        <!-- Säker inbyggd guide (innehåller inga privata nycklar eller URL:er) -->
+        <details id="setupGuideDetails" class="bg-slate-800/50 border border-slate-800 rounded-xl p-3 text-xs text-slate-300 space-y-2">
+          <summary class="cursor-pointer font-medium text-sky-300 flex items-center gap-1.5 select-none">
+            <span class="material-icons-round text-sm">help_outline</span>
+            <span>Guide: Så hittar du din Apps Script-URL & API-nyckel</span>
+          </summary>
+          <div class="pt-2 space-y-2.5 text-[11px] leading-relaxed text-slate-300 border-t border-slate-800/80 mt-2">
+            <div>
+              <div class="font-semibold text-white mb-0.5">1. Hitta din Google Apps Script-URL (/exec)</div>
+              <ol class="list-decimal list-inside space-y-0.5 text-slate-400">
+                <li>Öppna <a href="https://script.google.com" target="_blank" rel="noopener" class="text-sky-400 underline">script.google.com</a> inloggad på ditt Google-konto.</li>
+                <li>Öppna ditt budgetprojekt.</li>
+                <li>Klicka på <strong class="text-slate-200">Distribuera → Hantera distributioner</strong> och kopiera <strong class="text-slate-200">Webbapp-URL</strong> (slutar på <code class="text-sky-300">/exec</code>).</li>
+              </ol>
+            </div>
+            <div>
+              <div class="font-semibold text-white mb-0.5">2. Hitta din API-nyckel (token)</div>
+              <ol class="list-decimal list-inside space-y-0.5 text-slate-400">
+                <li>I samma Apps Script-projekt, klicka på <strong class="text-slate-200">Projektinställningar</strong> (kugghjulet i vänstermenyn).</li>
+                <li>Scrolla ner till <strong class="text-slate-200">Skriptegenskaper</strong> och kopiera värdet vid <code class="text-sky-300">PRIVATEKONOMI_API_TOKEN</code>.</li>
+                <li>Saknas nyckeln? Gå till redigeraren, välj funktionen <code class="text-sky-300">setupApiToken</code> och klicka <strong class="text-slate-200">Kör</strong> en gång – sedan syns den där.</li>
+              </ol>
+            </div>
+            <div class="text-[10px] text-slate-400 bg-slate-900/70 rounded-lg p-2">
+              Kopplingen sparas bara lokalt på den här enheten. Ingen annan som öppnar sidan kan se din data utan din URL och nyckel.
+            </div>
+          </div>
+        </details>
+
         <div class="pt-3 border-t border-slate-800 space-y-2.5">
           <div class="text-xs font-medium text-slate-300">Lönemånad & brytdag</div>
           <div class="flex items-center justify-between gap-3">
@@ -801,7 +844,7 @@
       },
       vardag: {
         title: 'Vardagsutgifter',
-        items: ['Mat & dagligvaror', 'Mat (ICA/Coop)', 'Hämtmat (Foodora / Wolt)', 'Hämtmat', 'Hushåll / förbrukning', 'Presenter / gåvor', 'Kläder & shopping', 'Kläder & skor', 'Gubb gänget', 'Övriga inköp', 'Nöje & fritid']
+        items: ['Mat & dagligvaror', 'Mat (ICA/Coop)', 'Hämtmat (Foodora / Wolt)', 'Hämtmat', 'Hushåll / förbrukning', 'Presenter / gåvor', 'Kläder & shopping', 'Kläder & skor', 'Övriga inköp', 'Nöje & fritid']
       },
       sparande: {
         title: 'Sparande',
@@ -825,10 +868,10 @@
           'Buffert': Array(12).fill(1000)
         },
         Abonnemang: {
+          'Mobiltelefon': Array(12).fill(399),
           'Bredband': Array(12).fill(499),
-          'Gemini Pro': Array(12).fill(239),
-          'Home Assistant Link': Array(12).fill(86),
-          'Foodora PRO': Array(12).fill(99)
+          'Streaming': Array(12).fill(149),
+          'Musik': Array(12).fill(119)
         },
         Bil: {
           'Kollektivtrafik / taxi': Array(12).fill(650),
@@ -851,10 +894,10 @@
           'Buffert': [1000, ...Array(11).fill(0)]
         },
         Abonnemang: {
+          'Mobiltelefon': [399, ...Array(11).fill(0)],
           'Bredband': [499, ...Array(11).fill(0)],
-          'Gemini Pro': [239, ...Array(11).fill(0)],
-          'Home Assistant Link': [86, ...Array(11).fill(0)],
-          'Foodora PRO': [99, ...Array(11).fill(0)]
+          'Streaming': [149, ...Array(11).fill(0)],
+          'Musik': [119, ...Array(11).fill(0)]
         },
         Bil: {
           'Kollektivtrafik / taxi': [500, ...Array(11).fill(0)],
@@ -1845,6 +1888,8 @@
       renderSimpleSheet('Bil', 'carList');
       renderLogTab();
       updateQueueStatusUI();
+      const banner = document.getElementById('connectBanner');
+      if (banner) banner.classList.toggle('hidden', Boolean(gasUrl));
     }
 
     // =========================================================================
@@ -2862,17 +2907,16 @@
     function guessCategoryForTransaction(desc, amount) {
       const d = String(desc || '').toLowerCase();
       if (amount > 0 && (d.includes('lön') || d.includes('salary'))) return { sheet: 'Privatekonomi', category: 'Lön' };
-      if (d.includes('foodora pro')) return { sheet: 'Abonnemang', category: 'Foodora PRO' };
       if (d.includes('foodora') || d.includes('wolt') || d.includes('uber eats') || d.includes('max ') || d.includes('mcdonalds')) return { sheet: 'Privatekonomi', category: 'Hämtmat (Foodora / Wolt)' };
       if (d.includes('ica') || d.includes('coop') || d.includes('willys') || d.includes('hemköp') || d.includes('lidl') || d.includes('city gross') || d.includes('mathem')) return { sheet: 'Privatekonomi', category: 'Mat & dagligvaror' };
       if (d.includes('hyra') || d.includes('bostad') || d.includes('brf') || d.includes('heimstaden') || d.includes('riksbyggen') || d.includes('hsb')) return { sheet: 'Privatekonomi', category: 'Hyra / avgift' };
       if (d.includes('vattenfall') || d.includes('e.on') || d.includes('ellevio') || d.includes('fortum') || d.includes('tibber') || d.includes('greenely')) return { sheet: 'Privatekonomi', category: 'El' };
-      if (d.includes('bahnhof') || d.includes('telia') || d.includes('tele2') || d.includes('bredband')) return { sheet: 'Abonnemang', category: 'Bredband' };
-      if (d.includes('google') || d.includes('gemini')) return { sheet: 'Abonnemang', category: 'Gemini Pro' };
-      if (d.includes('nabu casa')) return { sheet: 'Abonnemang', category: 'Home Assistant Link' };
+      if (d.includes('telia') || d.includes('tele2') || d.includes('telenor') || d.includes('bredband')) return { sheet: 'Abonnemang', category: 'Bredband' };
+      if (d.includes('netflix') || d.includes('viaplay') || d.includes('disney') || d.includes('hbo')) return { sheet: 'Abonnemang', category: 'Streaming' };
+      if (d.includes('spotify') || d.includes('apple music')) return { sheet: 'Abonnemang', category: 'Musik' };
       if (d.includes('bolt') || d.includes('uber') || d.includes('sl ') || d.includes('västtrafik') || d.includes('skånetrafiken') || d.includes('sj ')) return { sheet: 'Bil', category: 'Kollektivtrafik / taxi' };
-      if (d.includes('carspect') || d.includes('bilprovning') || d.includes('besikta')) return { sheet: 'Bil', category: 'Besiktning' };
-      if (d.includes('vparts') || d.includes('mekonomen') || d.includes('biltema') || d.includes('verkstad')) return { sheet: 'Bil', category: 'Service / reparation' };
+      if (d.includes('bilprovning') || d.includes('besikta')) return { sheet: 'Bil', category: 'Besiktning' };
+      if (d.includes('mekonomen') || d.includes('biltema') || d.includes('verkstad')) return { sheet: 'Bil', category: 'Service / reparation' };
       if (d.includes('avanza') || d.includes('nordnet') || d.includes('lysa')) return { sheet: 'Privatekonomi', category: 'ISK / fonder' };
       return { sheet: 'Privatekonomi', category: 'Övriga inköp' };
     }
@@ -3122,13 +3166,15 @@
     // INSTÄLLNINGAR, SYNK & EXPORT
     // =========================================================================
 
-    function openSettingsModal() {
+    function openSettingsModal(opts = {}) {
       document.getElementById('gasUrlInput').value = gasUrl;
       document.getElementById('apiTokenInput').value = apiToken;
       document.getElementById('paydayCutoffInput').value = paydayCutoffDay;
       document.getElementById('earlyDecPaydayInput').checked = earlyDecPayday;
       document.getElementById('decCutoffInput').value = decCutoffDay;
       document.getElementById('settingsError').classList.add('hidden');
+      const guideEl = document.getElementById('setupGuideDetails');
+      if (guideEl) guideEl.open = Boolean(opts.showGuide || !gasUrl);
       updateAuthBanner();
       updatePaydayPreview();
       updateQueueStatusUI();
