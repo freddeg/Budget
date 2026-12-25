@@ -3677,8 +3677,8 @@
       const d = String(desc || '').toLowerCase();
       const absAmt = Math.round(Math.abs(Number(amount) || 0));
       if (!d.includes('swish')) return false;
-      // Swish till Fredrik/Fredrika på 569 eller 669 kr (registreras som Mobiltelefon)
-      if (d.includes('fredrik') && (absAmt === 569 || absAmt === 669)) return true;
+      // Swish till Fredrik/Fredrika på 559 eller 569 kr (registreras som Mobiltelefon)
+      if (d.includes('fredrik') && (absAmt === 559 || absAmt === 569)) return true;
       // Swish till Felicia över 2 000 kr (bensin och annat)
       if (d.includes('felicia') && absAmt > 2000) return true;
       return false;
