@@ -48,9 +48,9 @@
       <div class="flex items-center gap-2 min-w-0">
         <span class="material-icons-round text-sky-400">account_balance_wallet</span>
         <span class="font-semibold text-sm sm:text-base truncate">Privatekonomi</span>
-        <button id="syncBadge" onclick="handleSyncBadgeClick()" title="Klicka för synkstatus" class="inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700 transition hover:brightness-110">
-          <span class="w-1.5 h-1.5 rounded-full bg-slate-400"></span>
-          <span>Lokal</span>
+        <button id="syncBadge" onclick="handleSyncBadgeClick()" title="Lokal" aria-label="Lokal" class="inline-flex items-center justify-center sm:gap-1.5 text-[11px] p-1 sm:px-2 sm:py-0.5 rounded-full sm:bg-slate-800 text-slate-300 sm:border sm:border-slate-700 transition hover:brightness-110 shrink-0">
+          <span class="w-2.5 h-2.5 sm:w-1.5 sm:h-1.5 rounded-full bg-slate-400"></span>
+          <span class="hidden sm:inline">Lokal</span>
         </button>
       </div>
 
@@ -1248,10 +1248,10 @@
     function setSyncStatus(state, label) {
       const badge = document.getElementById('syncBadge');
       const colorMap = {
-        ok: 'bg-emerald-950/80 text-emerald-300 border-emerald-700/60',
-        warn: 'bg-amber-950/80 text-amber-300 border-amber-700/60',
-        err: 'bg-rose-950/80 text-rose-300 border-rose-700/60',
-        local: 'bg-slate-800 text-slate-300 border-slate-700'
+        ok: 'sm:bg-emerald-950/80 text-emerald-300 sm:border-emerald-700/60',
+        warn: 'sm:bg-amber-950/80 text-amber-300 sm:border-amber-700/60',
+        err: 'sm:bg-rose-950/80 text-rose-300 sm:border-rose-700/60',
+        local: 'sm:bg-slate-800 text-slate-300 sm:border-slate-700'
       };
       const dotMap = {
         ok: 'bg-emerald-400',
@@ -1259,8 +1259,10 @@
         err: 'bg-rose-400',
         local: 'bg-slate-400'
       };
-      badge.className = `inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded-full border transition hover:brightness-110 ${colorMap[state] || colorMap.local}`;
-      badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full ${dotMap[state] || dotMap.local}"></span><span>${escapeHtml(label)}</span>`;
+      badge.title = label;
+      badge.setAttribute('aria-label', label);
+      badge.className = `inline-flex items-center justify-center sm:gap-1.5 text-[11px] p-1 sm:px-2 sm:py-0.5 rounded-full sm:border transition hover:brightness-110 shrink-0 ${colorMap[state] || colorMap.local}`;
+      badge.innerHTML = `<span class="w-2.5 h-2.5 sm:w-1.5 sm:h-1.5 rounded-full ${dotMap[state] || dotMap.local}"></span><span class="hidden sm:inline">${escapeHtml(label)}</span>`;
       updateQueueStatusUI();
     }
 
