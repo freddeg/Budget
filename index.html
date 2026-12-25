@@ -2,7 +2,7 @@
 <html lang="sv" class="dark">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#0f172a" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -10,11 +10,11 @@
   <title>Privatekonomi – Budget & Dashboard</title>
   <link rel="manifest" href="manifest.json" />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230f172a'/%3E%3Cpath d='M16 22a4 4 0 0 1 4-4h24a4 4 0 0 1 4 4v20a4 4 0 0 1-4 4H20a4 4 0 0 1-4-4V22zm24 7a3 3 0 1 0 0 6h8v-6h-8z' fill='%2338bdf8'/%3E%3C/svg%3E" />
-  <script src="https://cdn.tailwindcss.com"></script>
-  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/chart.js"></script>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link href="https://fonts.googleapis.com/icon?family=Material+Icons+Round" rel="stylesheet" />
   <script>
@@ -34,9 +34,13 @@
     };
   </script>
   <style>
-    body { background-color: #0f172a; color: #f8fafc; }
+    html { -webkit-tap-highlight-color: transparent; scroll-behavior: smooth; }
+    body { background-color: #0f172a; color: #f8fafc; overscroll-behavior-y: contain; }
+    button, a, select, input, summary { touch-action: manipulation; }
     .no-scrollbar::-webkit-scrollbar { display: none; }
     .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    .fab-safe { bottom: calc(1.25rem + env(safe-area-inset-bottom)); }
+    .modal-safe { padding-bottom: max(1.25rem, env(safe-area-inset-bottom)); }
     @keyframes spin { to { transform: rotate(360deg); } }
     .spin-icon { animation: spin 1s linear infinite; }
   </style>
@@ -59,9 +63,9 @@
         <button id="syncBtn" onclick="syncFromGoogleSheets({ openSettingsIfMissing: true })" title="Synka med Google Sheets" class="p-2 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-sky-400 transition">
           <span id="syncBtnIcon" class="material-icons-round text-base">sync</span>
         </button>
-        <button onclick="openEntryModal()" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-sky-500 hover:bg-sky-400 text-slate-950 font-semibold text-xs sm:text-sm transition">
+        <button onclick="openEntryModal()" class="hidden sm:inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-sky-500 hover:bg-sky-400 text-slate-950 font-semibold text-xs sm:text-sm transition">
           <span class="material-icons-round text-base">add</span>
-          <span class="hidden sm:inline">Ny post</span>
+          <span>Ny post</span>
         </button>
         <button onclick="openSettingsModal()" title="Inställningar" class="p-2 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 transition">
           <span class="material-icons-round text-base">settings</span>
@@ -94,11 +98,11 @@
 
   <!-- Månadschips -->
   <div class="bg-slate-900/50 border-b border-slate-800/80">
-    <div id="monthChipsContainer" class="max-w-7xl mx-auto px-3 sm:px-6 py-2.5 flex gap-1.5 overflow-x-auto no-scrollbar"></div>
+    <div id="monthChipsContainer" class="max-w-7xl mx-auto px-3 sm:px-6 py-2 sm:py-2.5 flex gap-1.5 overflow-x-auto no-scrollbar"></div>
   </div>
 
   <!-- Huvudinnehåll -->
-  <main class="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 py-5 pb-24 space-y-6">
+  <main class="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 py-3.5 sm:py-5 pb-24 space-y-4 sm:space-y-6">
     <!-- Banner som bara visas på ny/okopplad enhet -->
     <div id="connectBanner" class="hidden bg-slate-900 border border-sky-500/30 rounded-2xl p-3.5 sm:p-4 flex flex-wrap items-center justify-between gap-3">
       <div class="flex items-start gap-2.5 min-w-0">
@@ -113,61 +117,61 @@
     </div>
 
     <!-- Översikt -->
-    <section id="tab-overview" class="space-y-6">
-      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
-        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4">
-          <div class="flex items-center justify-between text-slate-400 text-xs mb-2">
+    <section id="tab-overview" class="space-y-4 sm:space-y-6">
+      <div class="grid grid-cols-2 lg:grid-cols-5 gap-2.5 sm:gap-4">
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-3 sm:p-4">
+          <div class="flex items-center justify-between text-slate-400 text-[11px] sm:text-xs mb-1.5 sm:mb-2">
             <span>Inkomster</span>
-            <span class="material-icons-round text-emerald-400 text-lg">payments</span>
+            <span class="material-icons-round text-emerald-400 text-base sm:text-lg">payments</span>
           </div>
-          <div id="kpiIncome" class="text-xl sm:text-2xl font-bold text-white">0 kr</div>
-          <div id="kpiIncomeSub" class="text-xs text-slate-400 mt-1">–</div>
-          <div id="kpiIncomeDelta" class="text-[11px] mt-1"></div>
+          <div id="kpiIncome" class="text-lg sm:text-2xl font-bold text-white leading-tight">0 kr</div>
+          <div id="kpiIncomeSub" class="text-[11px] sm:text-xs text-slate-400 mt-1 truncate">–</div>
+          <div id="kpiIncomeDelta" class="text-[10px] sm:text-[11px] mt-0.5"></div>
         </div>
 
-        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4">
-          <div class="flex items-center justify-between text-slate-400 text-xs mb-2">
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-3 sm:p-4">
+          <div class="flex items-center justify-between text-slate-400 text-[11px] sm:text-xs mb-1.5 sm:mb-2">
             <span>Totala utgifter</span>
-            <span class="material-icons-round text-sky-400 text-lg">shopping_bag</span>
+            <span class="material-icons-round text-sky-400 text-base sm:text-lg">shopping_bag</span>
           </div>
-          <div id="kpiExpenses" class="text-xl sm:text-2xl font-bold text-white">0 kr</div>
-          <div id="kpiExpensesSub" class="text-xs text-slate-400 mt-1">–</div>
-          <div id="kpiExpensesDelta" class="text-[11px] mt-1"></div>
+          <div id="kpiExpenses" class="text-lg sm:text-2xl font-bold text-white leading-tight">0 kr</div>
+          <div id="kpiExpensesSub" class="text-[11px] sm:text-xs text-slate-400 mt-1 truncate">–</div>
+          <div id="kpiExpensesDelta" class="text-[10px] sm:text-[11px] mt-0.5"></div>
         </div>
 
-        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4">
-          <div class="flex items-center justify-between text-slate-400 text-xs mb-2">
-            <span>Sparande & sparkvot</span>
-            <span class="material-icons-round text-violet-400 text-lg">trending_up</span>
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-3 sm:p-4">
+          <div class="flex items-center justify-between text-slate-400 text-[11px] sm:text-xs mb-1.5 sm:mb-2">
+            <span>Sparande</span>
+            <span class="material-icons-round text-violet-400 text-base sm:text-lg">trending_up</span>
           </div>
-          <div id="kpiSaving" class="text-xl sm:text-2xl font-bold text-violet-300">0 kr</div>
-          <div id="kpiSavingSub" class="text-xs text-slate-400 mt-1">–</div>
-          <div id="kpiSavingDelta" class="text-[11px] mt-1"></div>
+          <div id="kpiSaving" class="text-lg sm:text-2xl font-bold text-violet-300 leading-tight">0 kr</div>
+          <div id="kpiSavingSub" class="text-[11px] sm:text-xs text-slate-400 mt-1 truncate">–</div>
+          <div id="kpiSavingDelta" class="text-[10px] sm:text-[11px] mt-0.5"></div>
         </div>
 
-        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4">
-          <div class="flex items-center justify-between text-slate-400 text-xs mb-2">
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-3 sm:p-4">
+          <div class="flex items-center justify-between text-slate-400 text-[11px] sm:text-xs mb-1.5 sm:mb-2">
             <span>Kvar efter allt</span>
-            <span class="material-icons-round text-amber-400 text-lg">savings</span>
+            <span class="material-icons-round text-amber-400 text-base sm:text-lg">savings</span>
           </div>
-          <div id="kpiRemaining" class="text-xl sm:text-2xl font-bold text-white">0 kr</div>
-          <div id="kpiRemainingSub" class="text-xs text-slate-400 mt-1">–</div>
-          <div id="kpiRemainingDelta" class="text-[11px] mt-1"></div>
+          <div id="kpiRemaining" class="text-lg sm:text-2xl font-bold text-white leading-tight">0 kr</div>
+          <div id="kpiRemainingSub" class="text-[11px] sm:text-xs text-slate-400 mt-1 truncate">–</div>
+          <div id="kpiRemainingDelta" class="text-[10px] sm:text-[11px] mt-0.5"></div>
         </div>
 
-        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4">
-          <div class="flex items-center justify-between text-slate-400 text-xs mb-2">
+        <div class="col-span-2 lg:col-span-1 bg-slate-900 border border-slate-800 rounded-2xl p-3 sm:p-4">
+          <div class="flex items-center justify-between text-slate-400 text-[11px] sm:text-xs mb-1.5 sm:mb-2">
             <span>Mat totalt</span>
-            <span class="material-icons-round text-rose-400 text-lg">restaurant</span>
+            <span class="material-icons-round text-rose-400 text-base sm:text-lg">restaurant</span>
           </div>
-          <div id="kpiFood" class="text-xl sm:text-2xl font-bold text-white">0 kr</div>
-          <div id="kpiFoodSub" class="text-xs text-slate-400 mt-1">–</div>
-          <div id="kpiFoodDelta" class="text-[11px] mt-1"></div>
+          <div id="kpiFood" class="text-lg sm:text-2xl font-bold text-white leading-tight">0 kr</div>
+          <div id="kpiFoodSub" class="text-[11px] sm:text-xs text-slate-400 mt-1 truncate">–</div>
+          <div id="kpiFoodDelta" class="text-[10px] sm:text-[11px] mt-0.5"></div>
         </div>
       </div>
 
       <!-- Budgetuppföljning -->
-      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-5 space-y-3">
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-3.5 sm:p-5 space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 class="text-sm font-semibold text-slate-200">Budgetuppföljning</h2>
@@ -177,12 +181,12 @@
             <span class="material-icons-round text-sm">tune</span> Hantera budgetmål
           </button>
         </div>
-        <div id="budgetOverviewList" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3"></div>
+        <div id="budgetOverviewList" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5 sm:gap-3"></div>
       </div>
 
       <!-- Diagram -->
-      <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
-        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-5">
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-5">
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-3.5 sm:p-5">
           <div class="flex items-center justify-between gap-2 mb-1">
             <h2 class="text-sm font-semibold text-slate-200">Fördelning</h2>
             <label class="inline-flex items-center gap-1.5 text-xs text-slate-400 cursor-pointer select-none">
@@ -190,13 +194,13 @@
               <span>Inkl. sparande</span>
             </label>
           </div>
-          <p id="donutSubtitle" class="text-xs text-slate-400 mb-4">–</p>
-          <div class="h-64 flex items-center justify-center">
+          <p id="donutSubtitle" class="text-xs text-slate-400 mb-3 sm:mb-4">–</p>
+          <div class="h-56 sm:h-64 flex items-center justify-center">
             <canvas id="donutChart"></canvas>
           </div>
         </div>
 
-        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-5">
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-3.5 sm:p-5">
           <div class="flex flex-wrap items-center justify-between gap-2 mb-1">
             <h2 id="barChartTitle" class="text-sm font-semibold text-slate-200">Månadsöversikt</h2>
             <div class="inline-flex rounded-lg bg-slate-800 p-0.5 border border-slate-700 text-[11px]">
@@ -205,8 +209,8 @@
               <button data-barmode="compare" onclick="setBarChartMode('compare')" class="barmode-btn px-2 py-1 rounded-md text-slate-300 hover:text-white">Jämför år</button>
             </div>
           </div>
-          <p id="barChartSubtitle" class="text-xs text-slate-400 mb-4">Klicka på en stapel för att välja månad</p>
-          <div class="h-64">
+          <p id="barChartSubtitle" class="text-xs text-slate-400 mb-3 sm:mb-4">Klicka på en stapel för att välja månad</p>
+          <div class="h-56 sm:h-64">
             <canvas id="barChart"></canvas>
           </div>
         </div>
@@ -367,7 +371,7 @@
           <h3 id="swishTxHeading" class="text-sm font-semibold text-slate-200">Skickade Swish</h3>
           <div class="relative w-full sm:w-72">
             <span class="material-icons-round text-slate-400 text-base absolute left-3 top-1/2 -translate-y-1/2">search</span>
-            <input id="swishSearchInput" type="text" oninput="renderSwishTab()" placeholder="Sök mottagare, datum, belopp..." class="w-full bg-slate-900 border border-slate-700 rounded-lg pl-9 pr-3 py-1.5 text-xs sm:text-sm focus:outline-none focus:border-sky-400" />
+            <input id="swishSearchInput" type="text" oninput="debouncedRenderSwishTab()" placeholder="Sök mottagare, datum, belopp..." class="w-full bg-slate-900 border border-slate-700 rounded-lg pl-9 pr-3 py-1.5 text-base sm:text-sm focus:outline-none focus:border-sky-400" />
           </div>
         </div>
         <div id="swishTxList" class="bg-slate-900 border border-slate-800 rounded-2xl divide-y divide-slate-800"></div>
@@ -395,7 +399,7 @@
       <div class="grid grid-cols-1 sm:grid-cols-4 gap-2 bg-slate-900 border border-slate-800 rounded-2xl p-3">
         <div class="sm:col-span-2 relative">
           <span class="material-icons-round text-slate-400 text-base absolute left-3 top-1/2 -translate-y-1/2">search</span>
-          <input id="logSearchInput" type="text" oninput="renderLogTab()" placeholder="Sök leverantör, kategori, datum, belopp..." class="w-full bg-slate-800 border border-slate-700 rounded-lg pl-9 pr-3 py-2 text-xs sm:text-sm focus:outline-none focus:border-sky-400" />
+          <input id="logSearchInput" type="text" oninput="debouncedRenderLogTab()" placeholder="Sök leverantör, kategori, datum, belopp..." class="w-full bg-slate-800 border border-slate-700 rounded-lg pl-9 pr-3 py-2 text-base sm:text-sm focus:outline-none focus:border-sky-400" />
         </div>
         <select id="logSheetFilter" onchange="renderLogTab()" class="bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-xs sm:text-sm">
           <option value="ALL">Alla flikar</option>
@@ -417,13 +421,13 @@
   </main>
 
   <!-- Flytande Material Design FAB (+)-knapp längst ner -->
-  <button id="fabAddExpense" type="button" onclick="openQuickExpenseModal()" title="Lägg till utgift" aria-label="Lägg till utgift" class="fixed bottom-6 right-6 z-40 w-14 h-14 rounded-full bg-sky-500 hover:bg-sky-400 active:scale-95 text-slate-950 flex items-center justify-center shadow-[0_6px_20px_rgba(56,189,248,0.4)] hover:shadow-[0_8px_28px_rgba(56,189,248,0.55)] transition-all">
+  <button id="fabAddExpense" type="button" onclick="openQuickExpenseModal()" title="Lägg till utgift" aria-label="Lägg till utgift" class="fab-safe fixed right-5 sm:right-6 z-40 w-14 h-14 rounded-full bg-sky-500 hover:bg-sky-400 active:scale-95 text-slate-950 flex items-center justify-center shadow-[0_6px_20px_rgba(56,189,248,0.4)] hover:shadow-[0_8px_28px_rgba(56,189,248,0.55)] transition-all">
     <span class="material-icons-round text-3xl leading-none">add</span>
   </button>
 
   <!-- Modal: Lägg till / ändra post -->
   <div id="entryModal" class="app-modal fixed inset-0 z-50 hidden bg-black/70 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
-    <div class="bg-slate-900 border border-slate-800 w-full sm:max-w-md rounded-t-2xl sm:rounded-2xl p-5 space-y-4 max-h-[90vh] overflow-y-auto">
+    <div class="bg-slate-900 border border-slate-800 w-full sm:max-w-md modal-safe rounded-t-2xl sm:rounded-2xl p-4 sm:p-5 space-y-4 max-h-[90vh] overflow-y-auto">
       <div class="flex items-center justify-between">
         <h3 id="entryModalTitle" class="font-semibold text-base">Lägg till utgift</h3>
         <button onclick="closeModal('entryModal')" class="text-slate-400 hover:text-white">
@@ -481,7 +485,7 @@
 
   <!-- Modal: Detaljvy för rad (inkl. 12-månadersöversikt & budgetmål) -->
   <div id="detailModal" class="app-modal fixed inset-0 z-50 hidden bg-black/70 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
-    <div id="detailModalPanel" class="bg-slate-900 border border-slate-800 w-full sm:max-w-xl rounded-t-2xl sm:rounded-2xl p-5 flex flex-col gap-4 max-h-[90vh] overflow-y-auto transition-all duration-200">
+    <div id="detailModalPanel" class="bg-slate-900 border border-slate-800 w-full sm:max-w-xl modal-safe rounded-t-2xl sm:rounded-2xl p-4 sm:p-5 flex flex-col gap-4 max-h-[90vh] overflow-y-auto transition-all duration-200">
       <div class="flex items-start justify-between gap-3 shrink-0" ondblclick="if (window.innerWidth >= 640) toggleDetailModalSize()">
         <div>
           <div id="detailMeta" class="text-xs text-sky-400">–</div>
@@ -616,7 +620,7 @@
 
   <!-- Modal: Redigera loggpost -->
   <div id="editLogModal" class="app-modal fixed inset-0 z-50 hidden bg-black/70 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
-    <div class="bg-slate-900 border border-slate-800 w-full sm:max-w-md rounded-t-2xl sm:rounded-2xl p-5 space-y-4">
+    <div class="bg-slate-900 border border-slate-800 w-full sm:max-w-md modal-safe rounded-t-2xl sm:rounded-2xl p-4 sm:p-5 space-y-4">
       <div class="flex items-center justify-between">
         <h3 class="font-semibold text-base">Redigera loggpost</h3>
         <button onclick="closeModal('editLogModal')" class="text-slate-400 hover:text-white">
@@ -682,7 +686,7 @@
 
   <!-- Modal: Hantera alla budgetmål -->
   <div id="budgetManagerModal" class="app-modal fixed inset-0 z-50 hidden bg-black/70 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
-    <div class="bg-slate-900 border border-slate-800 w-full sm:max-w-lg rounded-t-2xl sm:rounded-2xl p-5 space-y-4 max-h-[85vh] flex flex-col">
+    <div class="bg-slate-900 border border-slate-800 w-full sm:max-w-lg modal-safe rounded-t-2xl sm:rounded-2xl p-4 sm:p-5 space-y-4 max-h-[85vh] flex flex-col">
       <div class="flex items-center justify-between shrink-0">
         <div>
           <h3 class="font-semibold text-base">Månatliga budgetmål</h3>
@@ -701,7 +705,7 @@
 
   <!-- Modal: Kopiera fasta poster mellan månader -->
   <div id="copyMonthModal" class="app-modal fixed inset-0 z-50 hidden bg-black/70 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
-    <div class="bg-slate-900 border border-slate-800 w-full sm:max-w-lg rounded-t-2xl sm:rounded-2xl p-5 space-y-4 max-h-[88vh] flex flex-col">
+    <div class="bg-slate-900 border border-slate-800 w-full sm:max-w-lg modal-safe rounded-t-2xl sm:rounded-2xl p-4 sm:p-5 space-y-4 max-h-[88vh] flex flex-col">
       <div class="flex items-center justify-between shrink-0">
         <div>
           <h3 class="font-semibold text-base">Kopiera fasta poster</h3>
@@ -745,7 +749,7 @@
 
   <!-- Modal: Bankimport (Excel / CSV) -->
   <div id="csvImportModal" class="app-modal fixed inset-0 z-50 hidden bg-black/70 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
-    <div class="bg-slate-900 border border-slate-800 w-full sm:max-w-3xl rounded-t-2xl sm:rounded-2xl p-5 space-y-4 max-h-[90vh] flex flex-col">
+    <div class="bg-slate-900 border border-slate-800 w-full sm:max-w-3xl modal-safe rounded-t-2xl sm:rounded-2xl p-4 sm:p-5 space-y-4 max-h-[90vh] flex flex-col">
       <div class="flex items-center justify-between shrink-0">
         <div>
           <h3 class="font-semibold text-base">Importera bankutdrag (Excel / CSV)</h3>
@@ -809,7 +813,7 @@
 
   <!-- Modal: Inställningar -->
   <div id="settingsModal" class="app-modal fixed inset-0 z-50 hidden bg-black/70 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
-    <div class="bg-slate-900 border border-slate-800 w-full sm:max-w-md rounded-t-2xl sm:rounded-2xl p-5 space-y-4 max-h-[90vh] overflow-y-auto">
+    <div class="bg-slate-900 border border-slate-800 w-full sm:max-w-md modal-safe rounded-t-2xl sm:rounded-2xl p-4 sm:p-5 space-y-4 max-h-[90vh] overflow-y-auto">
       <div class="flex items-center justify-between">
         <h3 class="font-semibold text-base">Inställningar</h3>
         <button onclick="closeModal('settingsModal')" class="text-slate-400 hover:text-white">
@@ -1458,14 +1462,19 @@
 
     function switchTab(tab) {
       activeTab = tab;
+      let activeBtn = null;
       document.querySelectorAll('.tab-btn').forEach(btn => {
         const isActive = btn.dataset.tab === tab;
+        if (isActive) activeBtn = btn;
         btn.className = `tab-btn px-3 py-2.5 text-xs sm:text-sm font-medium border-b-2 whitespace-nowrap flex items-center gap-1.5 ${isActive ? 'border-sky-400 text-sky-400' : 'border-transparent text-slate-400 hover:text-slate-200'}`;
       });
+      if (activeBtn && window.innerWidth < 768) {
+        activeBtn.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+      }
       ['overview', 'private', 'subscriptions', 'car', 'swish', 'log'].forEach(t => {
         document.getElementById(`tab-${t}`).classList.toggle('hidden', t !== tab);
       });
-      renderAll();
+      renderActiveTab();
     }
 
     function setBarChartMode(mode) {
@@ -2086,7 +2095,7 @@
               },
               plugins: {
                 legend: {
-                  position: 'right',
+                  position: window.innerWidth < 640 ? 'bottom' : 'right',
                   labels: { color: '#cbd5e1', boxWidth: 10, font: { size: 11 } }
                 },
                 tooltip: {
@@ -2180,15 +2189,30 @@
       }).join('');
     }
 
+    let _logSearchTimer = null;
+    let _swishSearchTimer = null;
+    function debouncedRenderLogTab() {
+      clearTimeout(_logSearchTimer);
+      _logSearchTimer = setTimeout(renderLogTab, 120);
+    }
+    function debouncedRenderSwishTab() {
+      clearTimeout(_swishSearchTimer);
+      _swishSearchTimer = setTimeout(renderSwishTab, 120);
+    }
+
+    function renderActiveTab() {
+      if (activeTab === 'overview') renderOverview();
+      else if (activeTab === 'private') renderPrivateTab();
+      else if (activeTab === 'subscriptions') renderSimpleSheet('Abonnemang', 'subscriptionsList');
+      else if (activeTab === 'car') renderSimpleSheet('Bil', 'carList');
+      else if (activeTab === 'swish') renderSwishTab();
+      else if (activeTab === 'log') renderLogTab();
+    }
+
     function renderAll() {
       populateYearSelects();
       renderMonthChips();
-      renderOverview();
-      renderPrivateTab();
-      renderSimpleSheet('Abonnemang', 'subscriptionsList');
-      renderSimpleSheet('Bil', 'carList');
-      renderSwishTab();
-      renderLogTab();
+      renderActiveTab();
       updateQueueStatusUI();
       const banner = document.getElementById('connectBanner');
       if (banner) banner.classList.toggle('hidden', Boolean(gasUrl));
@@ -3399,6 +3423,21 @@
       return pick('Privatekonomi', ['Övriga inköp']) || { sheet: 'Privatekonomi', category: 'Övriga inköp' };
     }
 
+    let _xlsxLoadPromise = null;
+    function ensureXlsxLoaded() {
+      if (typeof XLSX !== 'undefined') return Promise.resolve(XLSX);
+      if (_xlsxLoadPromise) return _xlsxLoadPromise;
+      _xlsxLoadPromise = new Promise((resolve, reject) => {
+        const s = document.createElement('script');
+        s.src = 'https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js';
+        s.async = true;
+        s.onload = () => (typeof XLSX !== 'undefined' ? resolve(XLSX) : reject(new Error('XLSX saknas')));
+        s.onerror = () => { _xlsxLoadPromise = null; reject(new Error('Kunde inte ladda Excel-biblioteket')); };
+        document.head.appendChild(s);
+      });
+      return _xlsxLoadPromise;
+    }
+
     function handleCsvFileUpload(e) {
       const file = e.target.files && e.target.files[0];
       if (!file) return;
@@ -3408,7 +3447,7 @@
 
       if (isExcelExt) {
         const reader = new FileReader();
-        reader.onload = () => {
+        reader.onload = async () => {
           const buf = reader.result;
           const bytes = new Uint8Array(buf);
           // Kontrollera om .xls-filen egentligen är HTML/text (vanligt hos vissa banker)
@@ -3428,8 +3467,15 @@
             textReader.readAsText(file, 'utf-8');
             return;
           }
-          if (typeof XLSX === 'undefined') {
+          const wrap = document.getElementById('csvPreviewWrap');
+          if (typeof XLSX === 'undefined' && wrap) {
+            wrap.innerHTML = '<div class="p-6 text-center text-xs text-sky-300">Laddar Excel-stöd...</div>';
+          }
+          try {
+            await ensureXlsxLoaded();
+          } catch (_) {
             showSnackbar('Excel-biblioteket kunde inte laddas. Kontrollera internetanslutningen eller klistra in raderna nedan.', 'error');
+            if (wrap) wrap.innerHTML = '<div class="p-6 text-center text-xs text-rose-400">Kunde inte ladda Excel-stöd. Prova att klistra in raderna i rutan ovan.</div>';
             return;
           }
           try {
@@ -4221,6 +4267,19 @@
       } else if (action === 'filter-swish-recipient') {
         setSwishRecipientFilter(btn.dataset.recipient || '');
       }
+    });
+
+    let _lastViewportIsMobile = window.innerWidth < 640;
+    let _resizeTimer = null;
+    window.addEventListener('resize', () => {
+      clearTimeout(_resizeTimer);
+      _resizeTimer = setTimeout(() => {
+        const isMobile = window.innerWidth < 640;
+        if (isMobile !== _lastViewportIsMobile) {
+          _lastViewportIsMobile = isMobile;
+          renderActiveTab();
+        }
+      }, 180);
     });
 
     document.addEventListener('keydown', e => {
