@@ -402,6 +402,7 @@ function importExpensesFromGmail(options) {
 
     const processedIds = loadProcessedMessageIds();
     const existingLogSignatures = loadRecentGmailLogSignatures();
+    const existingAllLogs = loadRecentLogEntries();
     const threads = GmailApp.search(query, 0, 80);
     const importedItems = [];
     const skippedItems = [];
@@ -443,6 +444,24 @@ function importExpensesFromGmail(options) {
             return;
           }
 
+          // Dubblettskydd mot redan importerade bank-CSV/manuella poster i loggen
+          const existingMatchIdx = findMatchingCrossSourceLog_(existingAllLogs, {
+            date: dateStr,
+            amount: roundedAmount,
+            vendor: parsed.vendor,
+            sheet: parsed.sheet,
+            category: parsed.category,
+            source: "Gmail"
+          });
+          if (existingMatchIdx !== -1) {
+            existingAllLogs[existingMatchIdx].used = true;
+            processedIds.add(msgId);
+            processedChanged = true;
+            threadHasHandledMessage = true;
+            skippedItems.push(`${parsed.vendor} (${roundedAmount} kr) – fanns redan i loggen (dubblett borttagen)`);
+            return;
+          }
+
           if (!SPREADSHEET_IDS[year] || SPREADSHEET_IDS[year].startsWith("KLISTRA_IN")) {
             skippedItems.push(`${parsed.vendor} (${roundedAmount} kr) – inget ark konfigurerat för år ${year}`);
             return;
@@ -463,6 +482,16 @@ function importExpensesFromGmail(options) {
           });
 
           existingLogSignatures.add(signature);
+          existingAllLogs.push({
+            date: dateStr,
+            amount: roundedAmount,
+            vendor: parsed.vendor,
+            normVendor: normalizeVendorText_(parsed.vendor),
+            sheet: parsed.sheet,
+            category: parsed.category,
+            source: "Gmail",
+            used: true
+          });
           processedIds.add(msgId);
           processedChanged = true;
           threadHasHandledMessage = true;
@@ -758,6 +787,153 @@ function loadRecentGmailLogSignatures() {
     } catch (_) {}
   });
   return sigs;
+}
+
+const VENDOR_STOP_WORDS_ = {
+  ab: 1, se: 1, as: 1, oy: 1, ltd: 1, inc: 1, gmbh: 1, sweden: 1, sverige: 1,
+  kortkop: 1, "kortköp": 1, betalning: 1, autogiro: 1, swish: 1, overforing: 1,
+  "överföring": 1, stockholm: 1, goteborg: 1, "göteborg": 1, malmo: 1, "malmö": 1,
+  uppsala: 1, mktp: 1, payments: 1, payment: 1, store: 1, shop: 1, online: 1,
+  com: 1, bank: 1, card: 1, visa: 1, mastercard: 1, kredit: 1, faktura: 1
+};
+
+function parseIsoDateUtcMs_(dateStr) {
+  const m = String(dateStr || "").trim().match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (!m) return NaN;
+  return Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+}
+
+function daysBetweenIsoDates_(d1, d2) {
+  const ms1 = parseIsoDateUtcMs_(d1);
+  const ms2 = parseIsoDateUtcMs_(d2);
+  if (isNaN(ms1) || isNaN(ms2)) return Infinity;
+  return Math.round(Math.abs(ms1 - ms2) / 86400000);
+}
+
+function normalizeVendorText_(str) {
+  return String(str || "")
+    .toLowerCase()
+    .replace(/[*\/._,\-()]+/g, " ")
+    .replace(/\bamzn\b/g, "amazon")
+    .replace(/\bmcd\b/g, "mcdonalds")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function extractVendorTokens_(str) {
+  const norm = normalizeVendorText_(str);
+  if (!norm) return [];
+  return norm.split(" ").filter(t => t.length >= 3 && !VENDOR_STOP_WORDS_[t]);
+}
+
+function vendorsLookSimilar_(v1, v2) {
+  const n1 = normalizeVendorText_(v1);
+  const n2 = normalizeVendorText_(v2);
+  if (!n1 || !n2) return false;
+  if (n1 === n2) return true;
+  const t1 = extractVendorTokens_(n1);
+  const t2 = extractVendorTokens_(n2);
+  if (!t1.length || !t2.length) return false;
+  return t1.some(a => t2.some(b => a === b || (a.length >= 4 && b.length >= 4 && (a.indexOf(b) !== -1 || b.indexOf(a) !== -1))));
+}
+
+function buildLogDedupPool_(logs) {
+  const pool = [];
+  (logs || []).forEach(item => {
+    const amt = Math.round(Math.abs(Number(item.amount) || 0));
+    const date = String(item.date || "").trim().slice(0, 10);
+    if (!amt || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return;
+    pool.push({
+      date,
+      amount: amt,
+      vendor: String(item.vendor || ""),
+      normVendor: normalizeVendorText_(item.vendor),
+      sheet: String(item.sheet || ""),
+      category: String(item.category || ""),
+      source: String(item.source || ""),
+      used: false
+    });
+  });
+  return pool;
+}
+
+function loadRecentLogEntries() {
+  let pool = [];
+  getConfiguredYears().forEach(year => {
+    try {
+      const ss = openSpreadsheetSafe(SPREADSHEET_IDS[year], year);
+      pool = pool.concat(buildLogDedupPool_(readLogData(ss)));
+    } catch (_) {}
+  });
+  return pool;
+}
+
+function findMatchingCrossSourceLog_(pool, candidate) {
+  const candAmt = Math.round(Math.abs(Number(candidate.amount) || 0));
+  const candDate = String(candidate.date || "").trim().slice(0, 10);
+  if (!candAmt || !/^\d{4}-\d{2}-\d{2}$/.test(candDate)) return -1;
+
+  let bestIdx = -1;
+  let bestDiff = Infinity;
+  for (let i = 0; i < pool.length; i++) {
+    const p = pool[i];
+    if (p.used || p.amount !== candAmt) continue;
+    if (p.source === candidate.source) continue;
+    const diff = daysBetweenIsoDates_(p.date, candDate);
+    if (diff > 3) continue;
+    const sameVendor = vendorsLookSimilar_(p.vendor, candidate.vendor);
+    const sameDayAndCategory = diff === 0 && p.sheet === candidate.sheet && p.category === candidate.category;
+    if ((sameVendor || sameDayAndCategory) && diff < bestDiff) {
+      bestIdx = i;
+      bestDiff = diff;
+    }
+  }
+  return bestIdx;
+}
+
+function filterOutDuplicateEntries_(existingLogs, entries) {
+  const pool = buildLogDedupPool_(existingLogs);
+  const normalized = entries.map(entry => ({
+    entry,
+    date: String(entry.date || "").trim().slice(0, 10),
+    amount: Math.round(Math.abs(Number(entry.amount) || 0)),
+    vendor: String(entry.vendor || "Bankimport").trim(),
+    normVendor: normalizeVendorText_(entry.vendor || "Bankimport"),
+    sheet: String(entry.sheet || "").trim(),
+    category: String(entry.category || "").trim(),
+    source: String(entry.source || "CSV").trim()
+  }));
+
+  const isDup = new Array(normalized.length).fill(false);
+
+  // Pass 1: Exakt träff (samma datum, samma belopp, samma normaliserade beskrivning)
+  normalized.forEach((c, i) => {
+    if (!c.amount || !/^\d{4}-\d{2}-\d{2}$/.test(c.date)) return;
+    const idx = pool.findIndex(p => !p.used && p.amount === c.amount && p.date === c.date && p.normVendor === c.normVendor);
+    if (idx !== -1) {
+      pool[idx].used = true;
+      isDup[i] = true;
+    }
+  });
+
+  // Pass 2: Källöverskridande träff (t.ex. Gmail/Webapp mot CSV inom ±3 dagar)
+  normalized.forEach((c, i) => {
+    if (isDup[i]) return;
+    const idx = findMatchingCrossSourceLog_(pool, c);
+    if (idx !== -1) {
+      pool[idx].used = true;
+      isDup[i] = true;
+    }
+  });
+
+  const kept = [];
+  let skippedDuplicates = 0;
+  normalized.forEach((c, i) => {
+    if (isDup[i]) skippedDuplicates++;
+    else kept.push(c.entry);
+  });
+
+  return { kept, skippedDuplicates };
 }
 
 /**
@@ -1223,6 +1399,7 @@ function copyMonthEntries(year, payload) {
 
 /**
  * Importerar en batch med transaktioner (t.ex. från bank-CSV) i ett svep.
+ * Tar automatiskt bort dubbletter mot befintliga poster i Logg (både CSV och Gmail/Webapp).
  */
 function batchImportEntries(year, entries) {
   if (!Array.isArray(entries) || !entries.length) {
@@ -1235,10 +1412,13 @@ function batchImportEntries(year, entries) {
   }
 
   const ss = openSpreadsheetSafe(id, year);
+  const existingLogs = readLogData(ss);
+  const deduped = filterOutDuplicateEntries_(existingLogs, entries);
+
   const aggregated = {};
   const logRows = [];
 
-  entries.forEach(entry => {
+  deduped.kept.forEach(entry => {
     const sheetName = String(entry.sheet || "").trim();
     const category = String(entry.category || "").trim();
     const month = String(entry.month || "").trim();
@@ -1278,7 +1458,11 @@ function batchImportEntries(year, entries) {
     logSheet.getRange(startRow, 1, logRows.length, 10).setValues(logRows);
   }
 
-  return { importedCount: logRows.length, errors };
+  return {
+    importedCount: logRows.length,
+    skippedDuplicates: deduped.skippedDuplicates,
+    errors
+  };
 }
 
 // ============================================================================
