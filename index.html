@@ -83,6 +83,9 @@
       <button data-tab="car" onclick="switchTab('car')" class="tab-btn px-3 py-2.5 text-xs sm:text-sm font-medium border-b-2 border-transparent text-slate-400 hover:text-slate-200 whitespace-nowrap flex items-center gap-1.5">
         <span class="material-icons-round text-base">directions_car</span> Bil
       </button>
+      <button data-tab="swish" onclick="switchTab('swish')" class="tab-btn px-3 py-2.5 text-xs sm:text-sm font-medium border-b-2 border-transparent text-slate-400 hover:text-slate-200 whitespace-nowrap flex items-center gap-1.5">
+        <span class="material-icons-round text-base">send_to_mobile</span> Swish
+      </button>
       <button data-tab="log" onclick="switchTab('log')" class="tab-btn px-3 py-2.5 text-xs sm:text-sm font-medium border-b-2 border-transparent text-slate-400 hover:text-slate-200 whitespace-nowrap flex items-center gap-1.5">
         <span class="material-icons-round text-base">receipt_long</span> Logg
       </button>
@@ -295,6 +298,80 @@
       </div>
 
       <div id="carList" class="bg-slate-900 border border-slate-800 rounded-2xl divide-y divide-slate-800"></div>
+    </section>
+
+    <!-- Swish -->
+    <section id="tab-swish" class="hidden space-y-5">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h2 class="text-lg font-semibold">Swish</h2>
+          <p id="swishSubtitle" class="text-xs text-slate-400">–</p>
+        </div>
+        <button onclick="openEntryModal('Privatekonomi', 'Swish')" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-sky-500 hover:bg-sky-400 text-slate-950 font-semibold text-xs sm:text-sm transition">
+          <span class="material-icons-round text-base">add</span> Lägg till Swish
+        </button>
+      </div>
+
+      <!-- Swish KPI-kort -->
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4">
+          <div class="text-xs text-slate-400 mb-1">Swish totalt</div>
+          <div id="swishKpiTotal" class="text-xl font-bold text-white">0 kr</div>
+        </div>
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4">
+          <div class="text-xs text-slate-400 mb-1">Antal Swish</div>
+          <div id="swishKpiCount" class="text-xl font-bold text-sky-400">0</div>
+        </div>
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4">
+          <div class="text-xs text-slate-400 mb-1">Unika mottagare</div>
+          <div id="swishKpiRecipients" class="text-xl font-bold text-emerald-400">0</div>
+        </div>
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4">
+          <div class="text-xs text-slate-400 mb-1">Största mottagare</div>
+          <div id="swishKpiTop" class="text-sm sm:text-base font-bold text-amber-300 truncate">–</div>
+          <div id="swishKpiTopSub" class="text-[11px] text-slate-400 mt-0.5">–</div>
+        </div>
+      </div>
+
+      <!-- Ringdiagram + Mottagaröversikt -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-5">
+          <div class="flex items-center justify-between gap-2 mb-1">
+            <h3 class="text-sm font-semibold text-slate-200">Fördelning per mottagare</h3>
+            <span id="swishPieTotal" class="text-xs font-semibold text-sky-400">0 kr</span>
+          </div>
+          <p class="text-xs text-slate-400 mb-4">Klicka på en del för att filtrera transaktionerna</p>
+          <div class="h-64 flex items-center justify-center">
+            <canvas id="swishPieChart"></canvas>
+            <div id="swishPieEmpty" class="hidden text-xs text-slate-400 text-center">Inga Swish-betalningar för vald period.</div>
+          </div>
+        </div>
+
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-5 flex flex-col">
+          <div class="flex items-center justify-between gap-2 mb-3">
+            <div>
+              <h3 class="text-sm font-semibold text-slate-200">Mottagare</h3>
+              <p class="text-xs text-slate-400">Klicka på en mottagare för att se alla Swish dit</p>
+            </div>
+            <button id="swishClearRecipientBtn" type="button" onclick="setSwishRecipientFilter('')" class="hidden px-2.5 py-1 rounded-lg bg-sky-500/20 hover:bg-sky-500/30 text-sky-300 text-xs font-medium transition">
+              Visa alla
+            </button>
+          </div>
+          <div id="swishRecipientList" class="divide-y divide-slate-800/80 overflow-y-auto max-h-64 pr-1"></div>
+        </div>
+      </div>
+
+      <!-- Sökbar lista över alla enskilda Swish -->
+      <div class="space-y-2.5">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h3 id="swishTxHeading" class="text-sm font-semibold text-slate-200">Skickade Swish</h3>
+          <div class="relative w-full sm:w-72">
+            <span class="material-icons-round text-slate-400 text-base absolute left-3 top-1/2 -translate-y-1/2">search</span>
+            <input id="swishSearchInput" type="text" oninput="renderSwishTab()" placeholder="Sök mottagare, datum, belopp..." class="w-full bg-slate-900 border border-slate-700 rounded-lg pl-9 pr-3 py-1.5 text-xs sm:text-sm focus:outline-none focus:border-sky-400" />
+          </div>
+        </div>
+        <div id="swishTxList" class="bg-slate-900 border border-slate-800 rounded-2xl divide-y divide-slate-800"></div>
+      </div>
     </section>
 
     <!-- Logg -->
@@ -860,7 +937,7 @@
       },
       vardag: {
         title: 'Vardagsutgifter',
-        items: ['Mat & dagligvaror', 'Mat (ICA/Coop)', 'Hämtmat (Foodora / Wolt)', 'Hämtmat', 'Hushåll / förbrukning', 'Presenter / gåvor', 'Kläder & shopping', 'Kläder & skor', 'Övriga inköp', 'Nöje & fritid']
+        items: ['Mat & dagligvaror', 'Mat (ICA/Coop)', 'Hämtmat (Foodora / Wolt)', 'Hämtmat', 'Hushåll / förbrukning', 'Presenter / gåvor', 'Kläder & shopping', 'Kläder & skor', 'Gubb gänget', 'Swish', 'Övriga inköp', 'Nöje & fritid']
       },
       sparande: {
         title: 'Sparande',
@@ -1382,7 +1459,7 @@
         const isActive = btn.dataset.tab === tab;
         btn.className = `tab-btn px-3 py-2.5 text-xs sm:text-sm font-medium border-b-2 whitespace-nowrap flex items-center gap-1.5 ${isActive ? 'border-sky-400 text-sky-400' : 'border-transparent text-slate-400 hover:text-slate-200'}`;
       });
-      ['overview', 'private', 'subscriptions', 'car', 'log'].forEach(t => {
+      ['overview', 'private', 'subscriptions', 'car', 'swish', 'log'].forEach(t => {
         document.getElementById(`tab-${t}`).classList.toggle('hidden', t !== tab);
       });
       renderAll();
@@ -1901,6 +1978,207 @@
       }).join('');
     }
 
+    let selectedSwishRecipient = '';
+    let swishPieChartInstance = null;
+
+    function extractSwishRecipient(vendor) {
+      let s = String(vendor || '').trim();
+      // Ta bort ev. inledande datum ("2026-12-22 ...") och "Swish till "/"Swish "
+      s = s.replace(/^\d{4}-\d{2}-\d{2}\s+/, '').trim();
+      s = s.replace(/^swish\s+(till|to|från|from)\s+/i, '').trim();
+      s = s.replace(/^swish\s*[:\-]?\s*/i, '').trim();
+      return s || String(vendor || 'Okänd mottagare').trim();
+    }
+
+    function setSwishRecipientFilter(name) {
+      selectedSwishRecipient = selectedSwishRecipient === name ? '' : name;
+      renderSwishTab();
+    }
+
+    function renderSwishTab() {
+      const periodLabel = formatBudgetPeriodLabel(selectedYear, selectedMonth);
+      const subEl = document.getElementById('swishSubtitle');
+      if (subEl) subEl.textContent = `${periodLabel} · Alla Swish-betalningar och mottagare`;
+
+      const allLogs = appLogs[selectedYear] || [];
+      const swishItems = allLogs.filter(item => {
+        if (selectedMonth !== 'ALL' && item.month !== selectedMonth) return false;
+        const catLower = String(item.category || '').toLowerCase();
+        const vendLower = String(item.vendor || '').toLowerCase();
+        return catLower === 'swish' || vendLower.includes('swish');
+      });
+
+      const total = swishItems.reduce((acc, it) => acc + (Number(it.amount) || 0), 0);
+      const recipientMap = new Map();
+      swishItems.forEach(it => {
+        const name = extractSwishRecipient(it.vendor);
+        const key = name.toLowerCase();
+        const cur = recipientMap.get(key) || { name, total: 0, count: 0 };
+        cur.total += Number(it.amount) || 0;
+        cur.count += 1;
+        recipientMap.set(key, cur);
+      });
+
+      const recipients = Array.from(recipientMap.values()).sort((a, b) => b.total - a.total || b.count - a.count);
+
+      // Rensa aktivt mottagarfilter om mottagaren inte finns i vald period
+      if (selectedSwishRecipient && !recipientMap.has(selectedSwishRecipient.toLowerCase())) {
+        selectedSwishRecipient = '';
+      }
+
+      document.getElementById('swishKpiTotal').textContent = formatKr(total);
+      document.getElementById('swishKpiCount').textContent = String(swishItems.length);
+      document.getElementById('swishKpiRecipients').textContent = String(recipients.length);
+      if (recipients.length) {
+        document.getElementById('swishKpiTop').textContent = recipients[0].name;
+        document.getElementById('swishKpiTopSub').textContent = `${formatKr(recipients[0].total)} (${recipients[0].count} st)`;
+      } else {
+        document.getElementById('swishKpiTop').textContent = '–';
+        document.getElementById('swishKpiTopSub').textContent = 'Inga Swish';
+      }
+
+      const clearBtn = document.getElementById('swishClearRecipientBtn');
+      if (clearBtn) clearBtn.classList.toggle('hidden', !selectedSwishRecipient);
+
+      // Ringdiagram per mottagare (topp 10 + Övriga om fler)
+      document.getElementById('swishPieTotal').textContent = formatKr(total);
+      const canvas = document.getElementById('swishPieChart');
+      const emptyEl = document.getElementById('swishPieEmpty');
+      if (swishPieChartInstance) {
+        swishPieChartInstance.destroy();
+        swishPieChartInstance = null;
+      }
+
+      const positiveRecipients = recipients.filter(r => r.total > 0);
+      if (!positiveRecipients.length) {
+        if (canvas) canvas.classList.add('hidden');
+        if (emptyEl) emptyEl.classList.remove('hidden');
+      } else {
+        if (canvas) canvas.classList.remove('hidden');
+        if (emptyEl) emptyEl.classList.add('hidden');
+
+        if (activeTab === 'swish' && canvas) {
+          const chartSliceItems = positiveRecipients.slice(0, 10);
+          if (positiveRecipients.length > 10) {
+            const restSum = positiveRecipients.slice(10).reduce((s, r) => s + r.total, 0);
+            chartSliceItems.push({ name: 'Övriga mottagare', total: restSum, count: positiveRecipients.length - 10, isOther: true });
+          }
+          swishPieChartInstance = new Chart(canvas.getContext('2d'), {
+            type: 'doughnut',
+            data: {
+              labels: chartSliceItems.map(r => r.name),
+              datasets: [{
+                data: chartSliceItems.map(r => r.total),
+                backgroundColor: chartSliceItems.map((_, i) => PIE_COLORS[i % PIE_COLORS.length]),
+                borderColor: '#0f172a',
+                borderWidth: 2
+              }]
+            },
+            options: {
+              responsive: true,
+              maintainAspectRatio: false,
+              cutout: '62%',
+              onClick: (_, elements) => {
+                if (!elements || !elements.length) return;
+                const picked = chartSliceItems[elements[0].index];
+                if (picked && !picked.isOther) setSwishRecipientFilter(picked.name);
+              },
+              plugins: {
+                legend: {
+                  position: 'right',
+                  labels: { color: '#cbd5e1', boxWidth: 10, font: { size: 11 } }
+                },
+                tooltip: {
+                  callbacks: {
+                    label: ctx => {
+                      const val = Number(ctx.raw) || 0;
+                      const pct = total > 0 ? Math.round((val / total) * 100) : 0;
+                      return ` ${ctx.label}: ${formatKr(val)} (${pct} %)`;
+                    }
+                  }
+                }
+              }
+            }
+          });
+        }
+      }
+
+      // Mottagarlista
+      const recListEl = document.getElementById('swishRecipientList');
+      if (!recipients.length) {
+        recListEl.innerHTML = '<div class="py-8 text-center text-xs text-slate-400">Inga Swish-mottagare för vald period.</div>';
+      } else {
+        recListEl.innerHTML = recipients.map((r, i) => {
+          const isSelected = selectedSwishRecipient && selectedSwishRecipient.toLowerCase() === r.name.toLowerCase();
+          const pct = total > 0 ? Math.round((r.total / total) * 100) : 0;
+          const dotColor = PIE_COLORS[i % PIE_COLORS.length];
+          return `
+            <button type="button" data-action="filter-swish-recipient" data-recipient="${escapeHtml(r.name)}" class="w-full text-left py-2.5 px-2 rounded-lg flex items-center justify-between gap-2 transition ${isSelected ? 'bg-sky-500/15 ring-1 ring-sky-400/50' : 'hover:bg-slate-800/60'}">
+              <div class="flex items-center gap-2.5 min-w-0">
+                <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${dotColor}"></span>
+                <div class="min-w-0">
+                  <div class="text-xs sm:text-sm font-medium text-slate-100 truncate">${escapeHtml(r.name)}</div>
+                  <div class="text-[11px] text-slate-400">${r.count} st · ${pct} %</div>
+                </div>
+              </div>
+              <div class="text-xs sm:text-sm font-semibold text-white shrink-0">${formatKr(r.total)}</div>
+            </button>
+          `;
+        }).join('');
+      }
+
+      // Filtrerad transaktionslista
+      const q = String(document.getElementById('swishSearchInput')?.value || '').trim().toLowerCase();
+      const filteredTx = swishItems.filter(it => {
+        const recName = extractSwishRecipient(it.vendor);
+        if (selectedSwishRecipient && recName.toLowerCase() !== selectedSwishRecipient.toLowerCase()) return false;
+        if (q) {
+          const hay = `${recName} ${it.vendor || ''} ${it.category || ''} ${it.date || ''} ${it.month || ''} ${it.amount || ''}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+
+      const headingEl = document.getElementById('swishTxHeading');
+      if (headingEl) {
+        headingEl.textContent = selectedSwishRecipient
+          ? `Skickade Swish till ${selectedSwishRecipient} (${filteredTx.length} st)`
+          : `Skickade Swish (${filteredTx.length} st)`;
+      }
+
+      const txListEl = document.getElementById('swishTxList');
+      if (!filteredTx.length) {
+        txListEl.innerHTML = '<div class="p-6 text-center text-sm text-slate-400">Inga Swish-poster matchar filtret.</div>';
+        return;
+      }
+
+      txListEl.innerHTML = filteredTx.map(item => {
+        const recName = extractSwishRecipient(item.vendor);
+        const logId = escapeHtml(item.id || '');
+        const isOtherCat = String(item.category || '').toLowerCase() !== 'swish';
+        return `
+          <div class="px-4 py-3 flex items-center justify-between gap-3">
+            <div class="min-w-0">
+              <div class="flex items-center gap-2 flex-wrap">
+                <span class="font-medium text-sm text-slate-100 truncate">${escapeHtml(recName)}</span>
+                ${isOtherCat ? `<span class="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 border border-slate-700">${escapeHtml(item.sheet)} / ${escapeHtml(item.category)}</span>` : ''}
+              </div>
+              <div class="text-xs text-slate-400 mt-0.5">${escapeHtml(item.date || '')} · ${escapeHtml(item.month || '')} · ${escapeHtml(item.vendor || '')}</div>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <div class="font-semibold text-sm mr-1 ${item.amount < 0 ? 'text-emerald-400' : 'text-sky-300'}">${formatKr(item.amount)}</div>
+              <button type="button" data-action="edit-log" data-log-id="${logId}" title="Redigera post" class="p-1.5 rounded-lg text-slate-400 hover:text-sky-400 hover:bg-slate-800">
+                <span class="material-icons-round text-base pointer-events-none">edit</span>
+              </button>
+              <button type="button" data-action="delete-log" data-log-id="${logId}" title="Ta bort post" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-400 hover:bg-slate-800">
+                <span class="material-icons-round text-base pointer-events-none">delete</span>
+              </button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
     function renderAll() {
       populateYearSelects();
       renderMonthChips();
@@ -1908,6 +2186,7 @@
       renderPrivateTab();
       renderSimpleSheet('Abonnemang', 'subscriptionsList');
       renderSimpleSheet('Bil', 'carList');
+      renderSwishTab();
       renderLogTab();
       updateQueueStatusUI();
       const banner = document.getElementById('connectBanner');
@@ -3090,7 +3369,7 @@
       if (d.includes('amazon prime')) return pick('Abonnemang', ['Amazon Prime']);
       if (d.includes('gemini')) return pick('Abonnemang', ['Gemini Pro']);
       if (d.includes('disney') || d.includes('hbo')) return pick('Abonnemang', ['Streaming']);
-      if (d.includes('bolt') || d.includes('uber') || d.includes('sl ') || d.includes('västtrafik') || d.includes('skånetrafiken') || d.includes('sj ')) {
+      if (d.includes('bolt') || d.includes('uber') || d.includes('sl ') || d.includes('västtrafik') || d.includes('skånetrafiken') || d.includes('sörmlandstrafiken') || d.includes('sj ')) {
         return pick('Bil', ['Kollektivtrafik / taxi']);
       }
       if (d.includes('apcoa') || d.includes('easypark') || d.includes('parkering') || d.includes('garage')) {
@@ -3105,6 +3384,9 @@
       if (d.includes('herrklubben') || d.includes('gubb')) return pick('Privatekonomi', ['Gubb gänget']);
       if (d.includes('avanza') || d.includes('nordnet') || d.includes('lysa')) {
         return pick('Privatekonomi', ['Långsiktigt sparande', 'ISK / fonder', 'Buffertsparande']);
+      }
+      if (d.includes('swish')) {
+        return pick('Privatekonomi', ['Swish', 'Övriga inköp']);
       }
       return pick('Privatekonomi', ['Övriga inköp']) || { sheet: 'Privatekonomi', category: 'Övriga inköp' };
     }
@@ -3910,6 +4192,8 @@
         const m = btn.dataset.month;
         closeModal('detailModal');
         openEntryModal(sheet, category, m);
+      } else if (action === 'filter-swish-recipient') {
+        setSwishRecipientFilter(btn.dataset.recipient || '');
       }
     });
 
