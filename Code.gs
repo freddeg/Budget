@@ -690,6 +690,16 @@ function parseReceiptEmail(msg, customRules, eurRate) {
     if (subjectLower.includes("hellofresh")) {
       return { vendor: "Klarna (HelloFresh)", amount, sheet: "Privatekonomi", category: "Hämtmat (Foodora / Wolt)", date, mode: "add" };
     }
+    if (/\b(ica|coop|willys|hemköp|hemkop|mathem)\b/i.test(subjectLower)) {
+      return {
+        vendor: `Klarna (${subject.replace(/^Vi har tagit emot din betalning.*?hos\s*/i, "").trim()})`,
+        amount,
+        sheet: "Privatekonomi",
+        category: "Mat & dagligvaror",
+        date,
+        mode: "add"
+      };
+    }
     return {
       vendor: `Klarna (${subject.replace(/^Vi har tagit emot din betalning.*?hos\s*/i, "").trim()})`,
       amount,
@@ -906,10 +916,17 @@ function filterOutDuplicateEntries_(existingLogs, entries) {
 
   const isDup = new Array(normalized.length).fill(false);
 
-  // Pass 1: Exakt träff (samma datum, samma belopp, samma normaliserade beskrivning)
+  // Pass 1: Exakt träff (samma datum, samma belopp, samma normaliserade beskrivning;
+  // eller identisk datumstämplad korttext inom ±5 dagar för äldre Skandia-importer)
   normalized.forEach((c, i) => {
     if (!c.amount || !/^\d{4}-\d{2}-\d{2}$/.test(c.date)) return;
-    const idx = pool.findIndex(p => !p.used && p.amount === c.amount && p.date === c.date && p.normVendor === c.normVendor);
+    const hasDatePrefix = /^\d{4} \d{2} \d{2}\b/.test(c.normVendor);
+    const idx = pool.findIndex(p =>
+      !p.used &&
+      p.amount === c.amount &&
+      p.normVendor === c.normVendor &&
+      (p.date === c.date || (hasDatePrefix && daysBetweenIsoDates_(p.date, c.date) <= 5))
+    );
     if (idx !== -1) {
       pool[idx].used = true;
       isDup[i] = true;
