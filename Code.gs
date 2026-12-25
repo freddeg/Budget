@@ -1418,7 +1418,7 @@ function shouldIgnoreBankTransaction_(vendor, amount) {
   const d = String(vendor || "").toLowerCase();
   const absAmt = Math.round(Math.abs(Number(amount) || 0));
   if (!d.includes("swish")) return false;
-  if (d.includes("fredrik") && (absAmt === 569 || absAmt === 669)) return true;
+  if (d.includes("fredrik") && (absAmt === 559 || absAmt === 569)) return true;
   if (d.includes("felicia") && absAmt > 2000) return true;
   return false;
 }
