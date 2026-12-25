@@ -344,7 +344,7 @@
         <div class="grid grid-cols-2 gap-3">
           <div>
             <label class="block text-xs text-slate-400 mb-1">Belopp (kr)</label>
-            <input id="entryAmount" type="number" step="any" required placeholder="0" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-sky-400" />
+            <input id="entryAmount" type="number" inputmode="decimal" enterkeyhint="done" step="any" required placeholder="0" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-base sm:text-sm focus:outline-none focus:border-sky-400" />
           </div>
           <div>
             <label class="block text-xs text-slate-400 mb-1">Läge</label>
@@ -379,7 +379,7 @@
         <div id="entryPeriodHint" class="text-[11px] text-sky-300/90 hidden"></div>
         <div>
           <label class="block text-xs text-slate-400 mb-1">Vad gäller utgiften? (valfritt)</label>
-          <input id="entryNote" type="text" placeholder="T.ex. ICA Maxi, Tankning, Apotek, Middag..." class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-sky-400" />
+          <input id="entryNote" type="text" enterkeyhint="done" placeholder="T.ex. ICA Maxi, Tankning, Apotek, Middag..." class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-base sm:text-sm focus:outline-none focus:border-sky-400" />
         </div>
         <button id="entrySubmitBtn" type="submit" class="w-full py-2.5 rounded-xl bg-sky-500 hover:bg-sky-400 disabled:opacity-50 text-slate-950 font-semibold text-sm transition">
           Spara utgift
@@ -427,7 +427,7 @@
           <span id="detailBudgetStatus" class="text-[11px] text-slate-400"></span>
         </div>
         <div class="flex gap-2">
-          <input id="detailBudgetInput" type="number" min="0" step="50" placeholder="0 = ingen gräns" class="flex-1 bg-slate-900 border border-slate-700 rounded-lg px-3 py-1.5 text-sm" />
+          <input id="detailBudgetInput" type="number" inputmode="numeric" enterkeyhint="done" min="0" step="50" placeholder="0 = ingen gräns" class="flex-1 bg-slate-900 border border-slate-700 rounded-lg px-3 py-1.5 text-base sm:text-sm" />
           <button id="detailBudgetSaveBtn" type="button" class="px-3 py-1.5 rounded-lg bg-sky-500/20 hover:bg-sky-500/30 text-sky-300 border border-sky-500/30 text-xs font-semibold transition">
             Spara budget
           </button>
@@ -489,7 +489,7 @@
         </div>
         <div>
           <label class="block text-xs text-slate-400 mb-1">Radnamn</label>
-          <input id="newRowName" type="text" required placeholder="T.ex. Gymkort, Barnbidrag, Lysa" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm" />
+          <input id="newRowName" type="text" enterkeyhint="done" required placeholder="T.ex. Gymkort, Barnbidrag, Lysa" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-base sm:text-sm" />
         </div>
         <div>
           <label class="block text-xs text-slate-400 mb-1">Lägg till i år</label>
@@ -549,7 +549,7 @@
           </div>
           <div>
             <label class="block text-xs text-slate-400 mb-1">Belopp (kr)</label>
-            <input id="editLogAmount" type="number" step="any" required class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm" />
+            <input id="editLogAmount" type="number" inputmode="decimal" enterkeyhint="done" step="any" required class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-base sm:text-sm" />
           </div>
         </div>
         <div>
@@ -558,7 +558,7 @@
         </div>
         <div>
           <label class="block text-xs text-slate-400 mb-1">Beskrivning / leverantör</label>
-          <input id="editLogVendor" type="text" required class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm" />
+          <input id="editLogVendor" type="text" enterkeyhint="done" required class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-base sm:text-sm" />
         </div>
         <p class="text-[11px] text-slate-400">Beloppsskillnaden justeras automatiskt i motsvarande månadscell i kalkylarket.</p>
         <button id="editLogSubmitBtn" type="submit" class="w-full py-2.5 rounded-xl bg-sky-500 hover:bg-sky-400 disabled:opacity-50 text-slate-950 font-semibold text-sm">
@@ -2055,6 +2055,15 @@
       openEntryModal(defaultSheet, defaultCat, '', { title: 'Lägg till utgift', focusField: 'entryAmount' });
     }
 
+    function focusForMobile(el, selectAll = false) {
+      if (!el) return;
+      // Synkron focus() direkt i klickhändelsen gör att mobilens tangentbord (iOS & Android) öppnas direkt
+      el.focus({ preventScroll: false });
+      if (selectAll && typeof el.select === 'function') {
+        try { el.select(); } catch (_) {}
+      }
+    }
+
     function openEntryModal(sheet = 'Privatekonomi', category = '', month = '', opts = {}) {
       document.getElementById('entryModalTitle').textContent = opts.title || 'Lägg till / ändra post';
       populateEntryCategories(sheet, category, month);
@@ -2064,7 +2073,7 @@
       renderEntryQuickCats();
       document.getElementById('entryModal').classList.remove('hidden');
       const focusId = opts.focusField || 'entryAmount';
-      setTimeout(() => document.getElementById(focusId)?.focus(), 50);
+      focusForMobile(document.getElementById(focusId));
     }
 
     async function handleEntrySubmit(e) {
@@ -2277,7 +2286,7 @@
             <div class="text-xs font-medium text-slate-100 truncate">${escapeHtml(r.category)}</div>
             <div class="text-[10px] text-slate-400">${escapeHtml(r.sheet)}</div>
           </div>
-          <input type="number" min="0" step="50" value="${r.current > 0 ? r.current : ''}" placeholder="0" data-b-sheet="${escapeHtml(r.sheet)}" data-b-cat="${escapeHtml(r.category)}" class="budget-goal-input w-28 bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-right" />
+          <input type="number" inputmode="numeric" enterkeyhint="done" min="0" step="50" value="${r.current > 0 ? r.current : ''}" placeholder="0" data-b-sheet="${escapeHtml(r.sheet)}" data-b-cat="${escapeHtml(r.category)}" class="budget-goal-input w-28 bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-base sm:text-xs text-right" />
         </div>
       `).join('');
 
@@ -2336,7 +2345,7 @@
       document.getElementById('newRowName').value = '';
       toggleSectionSelect();
       document.getElementById('addRowModal').classList.remove('hidden');
-      setTimeout(() => document.getElementById('newRowName').focus(), 50);
+      focusForMobile(document.getElementById('newRowName'));
     }
 
     function openAddRowModalForSection(sheet, sectionKey) {
@@ -2497,6 +2506,7 @@
       document.getElementById('editLogVendor').value = item.vendor || '';
 
       document.getElementById('editLogModal').classList.remove('hidden');
+      focusForMobile(document.getElementById('editLogAmount'), true);
     }
 
     async function handleEditLogSubmit(e) {
