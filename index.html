@@ -2004,9 +2004,7 @@
       const allLogs = appLogs[selectedYear] || [];
       const swishItems = allLogs.filter(item => {
         if (selectedMonth !== 'ALL' && item.month !== selectedMonth) return false;
-        const catLower = String(item.category || '').toLowerCase();
-        const vendLower = String(item.vendor || '').toLowerCase();
-        return catLower === 'swish' || vendLower.includes('swish');
+        return String(item.category || '').trim().toLowerCase() === 'swish';
       });
 
       const total = swishItems.reduce((acc, it) => acc + (Number(it.amount) || 0), 0);
