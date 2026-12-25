@@ -12,6 +12,7 @@
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230f172a'/%3E%3Cpath d='M16 22a4 4 0 0 1 4-4h24a4 4 0 0 1 4 4v20a4 4 0 0 1-4 4H20a4 4 0 0 1-4-4V22zm24 7a3 3 0 1 0 0 6h8v-6h-8z' fill='%2338bdf8'/%3E%3C/svg%3E" />
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
@@ -308,7 +309,7 @@
             <span class="material-icons-round text-base">mail</span> Hämta Gmail-kvitton
           </button>
           <button onclick="openCsvImportModal()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs sm:text-sm text-sky-300 transition">
-            <span class="material-icons-round text-base">upload_file</span> Importera bank-CSV
+            <span class="material-icons-round text-base">upload_file</span> Importera bankfil
           </button>
         </div>
       </div>
@@ -660,13 +661,13 @@
     </div>
   </div>
 
-  <!-- Modal: Bank-CSV-import -->
+  <!-- Modal: Bankimport (Excel / CSV) -->
   <div id="csvImportModal" class="app-modal fixed inset-0 z-50 hidden bg-black/70 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
     <div class="bg-slate-900 border border-slate-800 w-full sm:max-w-3xl rounded-t-2xl sm:rounded-2xl p-5 space-y-4 max-h-[90vh] flex flex-col">
       <div class="flex items-center justify-between shrink-0">
         <div>
-          <h3 class="font-semibold text-base">Importera bankutdrag (CSV)</h3>
-          <p class="text-xs text-slate-400">Stöder Swedbank, SEB, Handelsbanken, Nordea, ICA Banken, Revolut m.fl.</p>
+          <h3 class="font-semibold text-base">Importera bankutdrag (Excel / CSV)</h3>
+          <p class="text-xs text-slate-400">Stöder Skandiabanken, Swedbank, SEB, Handelsbanken, Nordea, ICA Banken, Revolut m.fl. (.xlsx, .xls, .csv)</p>
         </div>
         <button onclick="closeModal('csvImportModal')" class="text-slate-400 hover:text-white">
           <span class="material-icons-round">close</span>
@@ -675,8 +676,8 @@
 
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 shrink-0">
         <div>
-          <label class="block text-xs text-slate-400 mb-1">Välj CSV-fil från banken</label>
-          <input id="csvFileInput" type="file" accept=".csv,.txt,text/csv" onchange="handleCsvFileUpload(event)" class="w-full text-xs text-slate-300 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-sky-500/20 file:text-sky-300 hover:file:bg-sky-500/30 bg-slate-800 border border-slate-700 rounded-lg p-1.5" />
+          <label class="block text-xs text-slate-400 mb-1">Välj Excel- eller CSV-fil från banken</label>
+          <input id="csvFileInput" type="file" accept=".xlsx,.xls,.csv,.txt,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel" onchange="handleCsvFileUpload(event)" class="w-full text-xs text-slate-300 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-sky-500/20 file:text-sky-300 hover:file:bg-sky-500/30 bg-slate-800 border border-slate-700 rounded-lg p-1.5" />
         </div>
         <div class="flex items-end gap-2">
           <label class="inline-flex items-center gap-1.5 text-xs text-slate-300 cursor-pointer pb-2">
@@ -685,6 +686,16 @@
           </label>
         </div>
       </div>
+
+      <details id="csvPasteDetails" class="shrink-0 bg-slate-800/40 border border-slate-800 rounded-xl px-3 py-2">
+        <summary class="text-xs text-slate-300 cursor-pointer select-none">Eller klistra in transaktioner direkt (t.ex. från Skandia / Excel)</summary>
+        <div class="mt-2 space-y-2">
+          <textarea id="csvPasteInput" rows="3" placeholder="Markera och kopiera transaktionstabellen hos banken eller i Excel, och klistra in här..." class="w-full bg-slate-900 border border-slate-700 rounded-lg p-2 text-xs text-slate-200 placeholder:text-slate-500 font-mono"></textarea>
+          <button type="button" onclick="handleCsvPasteParse()" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs text-sky-300 transition">
+            Läs in inklistrad text
+          </button>
+        </div>
+      </details>
 
       <div id="csvColumnConfig" class="hidden grid grid-cols-3 gap-2 shrink-0 bg-slate-800/50 border border-slate-800 rounded-xl p-2.5">
         <div>
@@ -702,7 +713,7 @@
       </div>
 
       <div id="csvPreviewWrap" class="flex-1 overflow-y-auto border border-slate-800 rounded-xl divide-y divide-slate-800 bg-slate-950/60 min-h-[160px]">
-        <div class="p-6 text-center text-xs text-slate-400">Ladda upp en CSV-fil för att förhandsgranska och kategorisera transaktioner.</div>
+        <div class="p-6 text-center text-xs text-slate-400">Ladda upp en Excel- eller CSV-fil (eller klistra in rader) för att förhandsgranska och kategorisera transaktioner.</div>
       </div>
 
       <div class="flex flex-wrap items-center justify-between gap-2 shrink-0">
@@ -1040,6 +1051,7 @@
     let currentDetailContext = null;
     let csvParsedRaw = null;
     let csvPreviewRows = [];
+    let csvDuplicateRemovedCount = 0;
     let donutChart = null;
     let barChart = null;
     const tabPieCharts = {};
@@ -2858,15 +2870,20 @@
     }
 
     // =========================================================================
-    // BANK-CSV-IMPORT (SVENSKA BANKER)
+    // BANKIMPORT – EXCEL (.xlsx/.xls), CSV & INKLISTRING (SVENSKA BANKER)
     // =========================================================================
 
     function openCsvImportModal() {
       document.getElementById('csvFileInput').value = '';
+      const pasteEl = document.getElementById('csvPasteInput');
+      if (pasteEl) pasteEl.value = '';
+      const detailsEl = document.getElementById('csvPasteDetails');
+      if (detailsEl) detailsEl.open = false;
       csvParsedRaw = null;
       csvPreviewRows = [];
+      csvDuplicateRemovedCount = 0;
       document.getElementById('csvColumnConfig').classList.add('hidden');
-      document.getElementById('csvPreviewWrap').innerHTML = '<div class="p-6 text-center text-xs text-slate-400">Ladda upp en CSV-fil för att förhandsgranska och kategorisera transaktioner.</div>';
+      document.getElementById('csvPreviewWrap').innerHTML = '<div class="p-6 text-center text-xs text-slate-400">Ladda upp en Excel- eller CSV-fil (eller klistra in rader) för att förhandsgranska och kategorisera transaktioner.</div>';
       document.getElementById('csvSummaryText').textContent = '0 rader markerade';
       document.getElementById('csvImportSubmitBtn').disabled = true;
       document.getElementById('csvImportModal').classList.remove('hidden');
@@ -2893,8 +2910,19 @@
     }
 
     function parseSwedishAmount(raw) {
-      if (raw === null || raw === undefined) return NaN;
-      let s = String(raw).trim().replace(/\u00A0/g, '').replace(/\s+/g, '').replace(/kr|sek/gi, '');
+      if (raw === null || raw === undefined || raw === '') return NaN;
+      if (typeof raw === 'number') return isFinite(raw) ? raw : NaN;
+      let s = String(raw)
+        .trim()
+        .replace(/[\u2212\u2013\u2014]/g, '-')
+        .replace(/\u00A0/g, '')
+        .replace(/\s+/g, '')
+        .replace(/kr|sek/gi, '');
+      if (!s) return NaN;
+      // Hantera efterställt minustecken (t.ex. "1234,50-")
+      if (s.endsWith('-') && !s.startsWith('-')) {
+        s = '-' + s.slice(0, -1);
+      }
       if (s.includes(',') && s.includes('.')) {
         if (s.lastIndexOf(',') > s.lastIndexOf('.')) s = s.replace(/\./g, '').replace(',', '.');
         else s = s.replace(/,/g, '');
@@ -2902,6 +2930,37 @@
         s = s.replace(',', '.');
       }
       return parseFloat(s);
+    }
+
+    function normalizeBankDate(raw) {
+      if (raw === null || raw === undefined || raw === '') return '';
+      // Excel-datum som serienummer (t.ex. 46095 -> 2026-03-14)
+      if (typeof raw === 'number' && isFinite(raw) && raw > 25000 && raw < 75000) {
+        const ms = Date.UTC(1899, 11, 30) + Math.round(raw) * 86400000;
+        const d = new Date(ms);
+        if (!isNaN(d.getTime())) return d.toISOString().slice(0, 10);
+      }
+      if (raw instanceof Date && !isNaN(raw.getTime())) {
+        const y = raw.getFullYear();
+        const m = String(raw.getMonth() + 1).padStart(2, '0');
+        const day = String(raw.getDate()).padStart(2, '0');
+        return `${y}-${m}-${day}`;
+      }
+      const s = String(raw).trim();
+      // YYYY-MM-DD eller YYYY/MM/DD
+      let m = s.match(/^(\d{4})[-\/.](\d{1,2})[-\/.](\d{1,2})/);
+      if (m) return `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}`;
+      // DD.MM.YYYY eller DD/MM/YYYY eller DD-MM-YYYY
+      m = s.match(/^(\d{1,2})[.\/-](\d{1,2})[.\/-](\d{4})/);
+      if (m) return `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`;
+      // YY-MM-DD (t.ex. 26-03-14)
+      m = s.match(/^(\d{2})-(\d{2})-(\d{2})/);
+      if (m) return `20${m[1]}-${m[2]}-${m[3]}`;
+      // Numerisk sträng som kan vara Excel-serienummer
+      if (/^\d{5}(\.\d+)?$/.test(s)) {
+        return normalizeBankDate(Number(s));
+      }
+      return '';
     }
 
     function guessCategoryForTransaction(desc, amount) {
@@ -2925,6 +2984,60 @@
       const file = e.target.files && e.target.files[0];
       if (!file) return;
 
+      const nameLower = String(file.name || '').toLowerCase();
+      const isExcelExt = /\.(xlsx|xls|xlsm|ods)$/.test(nameLower);
+
+      if (isExcelExt) {
+        const reader = new FileReader();
+        reader.onload = () => {
+          const buf = reader.result;
+          const bytes = new Uint8Array(buf);
+          // Kontrollera om .xls-filen egentligen är HTML/text (vanligt hos vissa banker)
+          const headAscii = String.fromCharCode(...bytes.slice(0, Math.min(200, bytes.length))).trimStart();
+          if (/^(<!doctype|<html|<table|<meta)/i.test(headAscii)) {
+            const textReader = new FileReader();
+            textReader.onload = () => {
+              const t = String(textReader.result || '');
+              if (t.includes('\uFFFD')) {
+                const winReader = new FileReader();
+                winReader.onload = () => parseCsvText(String(winReader.result || ''));
+                winReader.readAsText(file, 'windows-1252');
+                return;
+              }
+              parseCsvText(t);
+            };
+            textReader.readAsText(file, 'utf-8');
+            return;
+          }
+          if (typeof XLSX === 'undefined') {
+            showSnackbar('Excel-biblioteket kunde inte laddas. Kontrollera internetanslutningen eller klistra in raderna nedan.', 'error');
+            return;
+          }
+          try {
+            const wb = XLSX.read(buf, { type: 'array', cellDates: false });
+            let pickedRows = null;
+            for (const sheetName of wb.SheetNames) {
+              const sheet = wb.Sheets[sheetName];
+              const rows = XLSX.utils.sheet_to_json(sheet, { header: 1, raw: true, defval: '' })
+                .filter(r => Array.isArray(r) && r.some(c => String(c ?? '').trim() !== ''));
+              if (rows.length >= 2) {
+                pickedRows = rows;
+                break;
+              }
+            }
+            if (!pickedRows) {
+              showSnackbar('Excel-filen innehöll inga läsbara transaktionsrader', 'error');
+              return;
+            }
+            applyParsedBankTable(pickedRows);
+          } catch (err) {
+            showSnackbar(`Kunde inte läsa Excel-filen: ${err.message}`, 'error');
+          }
+        };
+        reader.readAsArrayBuffer(file);
+        return;
+      }
+
       const reader = new FileReader();
       reader.onload = () => {
         let text = String(reader.result || '');
@@ -2940,35 +3053,119 @@
       reader.readAsText(file, 'utf-8');
     }
 
+    function handleCsvPasteParse() {
+      const text = String(document.getElementById('csvPasteInput')?.value || '').trim();
+      if (!text) {
+        showSnackbar('Klistra in transaktioner i textrutan först', 'warning');
+        return;
+      }
+      parseCsvText(text);
+    }
+
     function parseCsvText(text) {
-      const lines = text.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
-      if (lines.length < 2) {
-        showSnackbar('CSV-filen verkar vara tom', 'error');
+      const trimmed = String(text || '').replace(/^\uFEFF/, '').trim();
+      if (!trimmed) {
+        showSnackbar('Filen eller texten verkar vara tom', 'error');
         return;
       }
 
-      // Hitta rubrikrad (vissa banker som Swedbank har 1-2 metarader före rubriken)
-      let headerIdx = 0;
-      for (let i = 0; i < Math.min(5, lines.length); i++) {
-        const l = lines[i].toLowerCase();
-        if (l.includes('belopp') || l.includes('amount') || l.includes('datum') || l.includes('date')) {
-          headerIdx = i;
-          break;
+      // Stöd HTML-tabeller (t.ex. vissa bankers .xls-export som egentligen är HTML)
+      if (/<table[\s>]/i.test(trimmed) && /<tr[\s>]/i.test(trimmed)) {
+        const doc = new DOMParser().parseFromString(trimmed, 'text/html');
+        const rows = Array.from(doc.querySelectorAll('tr'))
+          .map(tr => Array.from(tr.querySelectorAll('th, td')).map(td => (td.textContent || '').replace(/\s+/g, ' ').trim()))
+          .filter(r => r.some(Boolean));
+        if (rows.length >= 2) {
+          applyParsedBankTable(rows);
+          return;
         }
       }
 
-      const headerLine = lines[headerIdx];
-      const semiCount = (headerLine.match(/;/g) || []).length;
-      const commaCount = (headerLine.match(/,/g) || []).length;
-      const tabCount = (headerLine.match(/\t/g) || []).length;
-      const delimiter = tabCount > semiCount && tabCount > commaCount ? '\t' : (semiCount >= commaCount ? ';' : ',');
+      const lines = trimmed.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+      if (lines.length < 1) {
+        showSnackbar('Filen verkar vara tom', 'error');
+        return;
+      }
 
-      const headers = parseCsvLine(headerLine, delimiter);
-      const dataRows = lines.slice(headerIdx + 1).map(l => parseCsvLine(l, delimiter)).filter(r => r.length >= 2);
+      // Detektera avgränsare från de rader som faktiskt har flest fält (hoppar över 1-kolumns metarader i toppen)
+      let sampleLine = lines[0];
+      let bestSepScore = 0;
+      for (let i = 0; i < Math.min(30, lines.length); i++) {
+        const l = lines[i];
+        const score = Math.max(
+          (l.match(/\t/g) || []).length,
+          (l.match(/;/g) || []).length,
+          (l.match(/,/g) || []).length
+        );
+        if (score > bestSepScore) {
+          bestSepScore = score;
+          sampleLine = l;
+        }
+      }
+
+      const tabCount = (sampleLine.match(/\t/g) || []).length;
+      const semiCount = (sampleLine.match(/;/g) || []).length;
+      const commaCount = (sampleLine.match(/,/g) || []).length;
+      const delimiter = tabCount >= semiCount && tabCount >= commaCount && tabCount > 0
+        ? '\t'
+        : (semiCount >= commaCount && semiCount > 0 ? ';' : ',');
+
+      const rows = lines.map(l => parseCsvLine(l, delimiter));
+      applyParsedBankTable(rows);
+    }
+
+    function applyParsedBankTable(rawRows) {
+      const nonEmptyRows = (rawRows || []).filter(r => Array.isArray(r) && r.some(c => String(c ?? '').trim() !== ''));
+      if (!nonEmptyRows.length) {
+        showSnackbar('Inga rader hittades i bankfilen', 'error');
+        return;
+      }
+
+      // Hitta rubrikrad (Skandiabanken, Swedbank m.fl. kan ha 1-15 metarader med kontonummer/period ovanför tabellen)
+      const headerKeywords = [
+        'bokföringsdatum', 'transaktionsdatum', 'bokföringsdag', 'transaktionsdag',
+        'datum', 'date', 'beskrivning', 'text', 'rubrik', 'meddelande',
+        'description', 'mottagare', 'belopp', 'amount', 'summa', 'saldo', 'uttag'
+      ];
+
+      let headerIdx = -1;
+      let bestScore = 0;
+      const scanLimit = Math.min(30, nonEmptyRows.length);
+      for (let i = 0; i < scanLimit; i++) {
+        const cells = nonEmptyRows[i].map(c => String(c ?? '').trim().toLowerCase());
+        const nonEmptyCount = cells.filter(Boolean).length;
+        if (nonEmptyCount < 2) continue;
+        let score = 0;
+        cells.forEach(cell => {
+          if (cell && headerKeywords.some(k => cell.includes(k))) score++;
+        });
+        if (score >= 2 && score > bestScore) {
+          bestScore = score;
+          headerIdx = i;
+          if (score >= 3) break;
+        }
+      }
+
+      let headers = [];
+      let dataRows = [];
+      if (headerIdx >= 0) {
+        headers = nonEmptyRows[headerIdx].map((h, i) => String(h ?? '').trim() || `Kolumn ${i + 1}`);
+        dataRows = nonEmptyRows.slice(headerIdx + 1).filter(r => r.filter(c => String(c ?? '').trim() !== '').length >= 2);
+      } else {
+        // Ingen tydlig rubrikrad (t.ex. inklistrade rader direkt från bankens webbsida)
+        const maxCols = Math.max(...nonEmptyRows.map(r => r.length));
+        headers = Array.from({ length: maxCols }, (_, i) => `Kolumn ${i + 1}`);
+        dataRows = nonEmptyRows.filter(r => r.filter(c => String(c ?? '').trim() !== '').length >= 2);
+      }
+
+      if (!dataRows.length) {
+        showSnackbar('Kunde inte hitta några transaktionsrader i filen', 'error');
+        return;
+      }
 
       csvParsedRaw = { headers, dataRows };
 
-      const colOpts = headers.map((h, i) => `<option value="${i}">${escapeHtml(h || `Kolumn ${i + 1}`)}</option>`).join('');
+      const colOpts = headers.map((h, i) => `<option value="${i}">${escapeHtml(h)}</option>`).join('');
       const dateSel = document.getElementById('csvColDate');
       const descSel = document.getElementById('csvColDesc');
       const amtSel = document.getElementById('csvColAmount');
@@ -2977,9 +3174,24 @@
       amtSel.innerHTML = colOpts;
 
       const findCol = patterns => headers.findIndex(h => patterns.some(p => h.toLowerCase().includes(p)));
-      const dIdx = findCol(['transaktionsdag', 'bokföringsdag', 'datum', 'date', 'started']);
-      const tIdx = findCol(['beskrivning', 'text', 'rubrik', 'meddelande', 'description', 'mottagare']);
-      const aIdx = findCol(['belopp', 'amount', 'summa']);
+      let dIdx = findCol(['transaktionsdatum', 'transaktionsdag', 'bokföringsdatum', 'bokföringsdag', 'datum', 'date', 'started']);
+      let tIdx = findCol(['beskrivning', 'text', 'rubrik', 'meddelande', 'description', 'mottagare', 'referens']);
+      let aIdx = findCol(['belopp', 'amount', 'summa', 'uttag']);
+
+      // Fallback via innehållsanalys om rubriker saknas (t.ex. vid direkt inklistring)
+      const sample = dataRows.slice(0, 10);
+      if (dIdx < 0) {
+        dIdx = headers.findIndex((_, col) => sample.some(r => Boolean(normalizeBankDate(r[col]))));
+      }
+      if (aIdx < 0) {
+        aIdx = headers.findIndex((_, col) => col !== dIdx && sample.some(r => {
+          const val = parseSwedishAmount(r[col]);
+          return !isNaN(val) && val !== 0 && !normalizeBankDate(r[col]);
+        }));
+      }
+      if (tIdx < 0) {
+        tIdx = headers.findIndex((_, col) => col !== dIdx && col !== aIdx && sample.some(r => /[a-zåäöA-ZÅÄÖ]{2,}/.test(String(r[col] ?? ''))));
+      }
 
       dateSel.value = String(dIdx >= 0 ? dIdx : 0);
       descSel.value = String(tIdx >= 0 ? tIdx : Math.min(1, headers.length - 1));
@@ -3000,6 +3212,120 @@
       return opts;
     }
 
+    const VENDOR_STOP_WORDS = new Set([
+      'ab', 'se', 'as', 'oy', 'ltd', 'inc', 'gmbh', 'sweden', 'sverige',
+      'kortkop', 'kortköp', 'betalning', 'autogiro', 'swish', 'overforing',
+      'överföring', 'stockholm', 'goteborg', 'göteborg', 'malmo', 'malmö',
+      'uppsala', 'mktp', 'payments', 'payment', 'store', 'shop', 'online',
+      'com', 'bank', 'card', 'visa', 'mastercard', 'kredit', 'faktura'
+    ]);
+
+    function parseIsoDateUtcMs(dateStr) {
+      const m = String(dateStr || '').trim().match(/^(\d{4})-(\d{2})-(\d{2})/);
+      if (!m) return NaN;
+      return Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+    }
+
+    function daysBetweenIsoDates(d1, d2) {
+      const ms1 = parseIsoDateUtcMs(d1);
+      const ms2 = parseIsoDateUtcMs(d2);
+      if (isNaN(ms1) || isNaN(ms2)) return Infinity;
+      return Math.round(Math.abs(ms1 - ms2) / 86400000);
+    }
+
+    function normalizeVendorText(str) {
+      return String(str || '')
+        .toLowerCase()
+        .replace(/[*\/._,\-()]+/g, ' ')
+        .replace(/\bamzn\b/g, 'amazon')
+        .replace(/\bmcd\b/g, 'mcdonalds')
+        .replace(/\s+/g, ' ')
+        .trim();
+    }
+
+    function extractVendorTokens(str) {
+      const norm = normalizeVendorText(str);
+      if (!norm) return [];
+      return norm.split(' ').filter(t => t.length >= 3 && !VENDOR_STOP_WORDS.has(t));
+    }
+
+    function vendorsLookSimilar(v1, v2) {
+      const n1 = normalizeVendorText(v1);
+      const n2 = normalizeVendorText(v2);
+      if (!n1 || !n2) return false;
+      if (n1 === n2) return true;
+      const t1 = extractVendorTokens(n1);
+      const t2 = extractVendorTokens(n2);
+      if (!t1.length || !t2.length) return false;
+      return t1.some(a => t2.some(b => a === b || (a.length >= 4 && b.length >= 4 && (a.includes(b) || b.includes(a)))));
+    }
+
+    function filterOutCsvDuplicates(candidates) {
+      const pool = [];
+      Object.values(appLogs || {}).forEach(yearLogs => {
+        if (!Array.isArray(yearLogs)) return;
+        yearLogs.forEach(item => {
+          if (!item) return;
+          const amt = Math.round(Math.abs(Number(item.amount) || 0));
+          const date = String(item.date || '').trim().slice(0, 10);
+          if (!amt || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return;
+          pool.push({
+            date,
+            amount: amt,
+            vendor: String(item.vendor || ''),
+            normVendor: normalizeVendorText(item.vendor),
+            sheet: String(item.sheet || ''),
+            category: String(item.category || ''),
+            source: String(item.source || ''),
+            used: false
+          });
+        });
+      });
+
+      const isDup = new Array(candidates.length).fill(false);
+
+      // Pass 1: Exakt träff (samma datum, samma belopp, samma normaliserade beskrivning)
+      candidates.forEach((row, i) => {
+        const normV = normalizeVendorText(row.vendor);
+        const match = pool.find(p => !p.used && p.amount === row.amount && p.date === row.date && p.normVendor === normV);
+        if (match) {
+          match.used = true;
+          isDup[i] = true;
+        }
+      });
+
+      // Pass 2: Källöverskridande träff (t.ex. Gmail/Webapp vs bank-CSV med ±3 dagars bokföringsfördröjning)
+      candidates.forEach((row, i) => {
+        if (isDup[i]) return;
+        let best = null;
+        let bestDiff = Infinity;
+        for (const p of pool) {
+          if (p.used || p.amount !== row.amount) continue;
+          if (p.source === 'CSV') continue; // CSV mot CSV kräver exakt datum + text (hanteras i Pass 1)
+          const diff = daysBetweenIsoDates(p.date, row.date);
+          if (diff > 3) continue;
+          const sameVendor = vendorsLookSimilar(p.vendor, row.vendor);
+          const sameDayAndCategory = diff === 0 && p.sheet === row.sheet && p.category === row.category;
+          if ((sameVendor || sameDayAndCategory) && diff < bestDiff) {
+            best = p;
+            bestDiff = diff;
+          }
+        }
+        if (best) {
+          best.used = true;
+          isDup[i] = true;
+        }
+      });
+
+      const kept = [];
+      let removedCount = 0;
+      candidates.forEach((row, i) => {
+        if (isDup[i]) removedCount++;
+        else kept.push(row);
+      });
+      return { kept, removedCount };
+    }
+
     function rebuildCsvPreview() {
       if (!csvParsedRaw) return;
       const dCol = Number(document.getElementById('csvColDate').value);
@@ -3008,10 +3334,10 @@
       const onlyExpenses = document.getElementById('csvOnlyExpenses').checked;
       const catOpts = getAllCategoryOptionsForYear(selectedYear);
 
-      csvPreviewRows = [];
+      const candidates = [];
       csvParsedRaw.dataRows.forEach((cols, idx) => {
-        const rawDate = String(cols[dCol] || '').trim().slice(0, 10);
-        const desc = String(cols[tCol] || '').trim();
+        const normalizedDate = normalizeBankDate(cols[dCol]);
+        const desc = String(cols[tCol] ?? '').trim();
         const rawAmt = parseSwedishAmount(cols[aCol]);
         if (!desc || isNaN(rawAmt) || rawAmt === 0) return;
         if (onlyExpenses && rawAmt > 0) return;
@@ -3023,18 +3349,18 @@
         const chosen = exactMatch || fallbackOpt;
         const isSal = isSalaryCategory(chosen.sheet, chosen.category, selectedYear);
 
-        let dateStr = rawDate;
+        let dateStr = normalizedDate;
         let month = selectedMonth === 'ALL' ? getBudgetPeriodForDate(new Date(), isSal).month : selectedMonth;
         let targetYear = selectedYear;
-        if (/^\d{4}-\d{2}-\d{2}/.test(rawDate)) {
-          const period = getBudgetPeriodForDate(rawDate, isSal);
+        if (normalizedDate) {
+          const period = getBudgetPeriodForDate(normalizedDate, isSal);
           month = period.month;
           if (availableYears.includes(period.year)) targetYear = period.year;
         } else {
           dateStr = new Date().toISOString().slice(0, 10);
         }
 
-        csvPreviewRows.push({
+        candidates.push({
           idx,
           checked: true,
           date: dateStr,
@@ -3047,9 +3373,15 @@
         });
       });
 
+      const deduped = filterOutCsvDuplicates(candidates);
+      csvPreviewRows = deduped.kept;
+      csvDuplicateRemovedCount = deduped.removedCount;
+
       const wrap = document.getElementById('csvPreviewWrap');
       if (!csvPreviewRows.length) {
-        wrap.innerHTML = '<div class="p-6 text-center text-xs text-slate-400">Inga transaktioner hittades med valda kolumner/filter.</div>';
+        wrap.innerHTML = csvDuplicateRemovedCount > 0
+          ? `<div class="p-6 text-center text-xs text-emerald-400">Alla ${csvDuplicateRemovedCount} transaktioner i filen fanns redan i loggen och togs bort automatiskt.</div>`
+          : '<div class="p-6 text-center text-xs text-slate-400">Inga transaktioner hittades med valda kolumner/filter.</div>';
         updateCsvSummary();
         return;
       }
@@ -3091,7 +3423,10 @@
     function updateCsvSummary() {
       const selected = csvPreviewRows.filter(r => r.checked);
       const sum = selected.reduce((acc, r) => acc + r.amount, 0);
-      document.getElementById('csvSummaryText').textContent = `${selected.length} av ${csvPreviewRows.length} rader markerade · Totalt ${formatKr(sum)}`;
+      const dupSuffix = csvDuplicateRemovedCount > 0
+        ? ` · ${csvDuplicateRemovedCount} dubblett${csvDuplicateRemovedCount === 1 ? '' : 'er'} borttagna`
+        : '';
+      document.getElementById('csvSummaryText').textContent = `${selected.length} av ${csvPreviewRows.length} rader markerade · Totalt ${formatKr(sum)}${dupSuffix}`;
       document.getElementById('csvImportSubmitBtn').disabled = selected.length === 0;
     }
 
@@ -3138,10 +3473,14 @@
 
         if (gasUrl) {
           let queuedAny = false;
+          let serverImported = 0;
+          let serverSkippedDups = 0;
           for (const [y, entries] of Object.entries(byYear)) {
             const payload = { action: 'batchImport', year: y, entries };
             try {
-              await postToGas(payload);
+              const res = await postToGas(payload);
+              serverImported += Number(res?.result?.importedCount ?? entries.length);
+              serverSkippedDups += Number(res?.result?.skippedDuplicates || 0);
             } catch (err) {
               enqueueOperation(payload);
               queuedAny = true;
@@ -3150,11 +3489,18 @@
           if (queuedAny) {
             showSnackbar(`Importerade ${totalCount} rader lokalt, köade för synk`, 'cloud_off');
           } else {
-            setSyncStatus('ok', 'Synkad med Sheets');
-            showSnackbar(`Importerade ${totalCount} banktransaktioner till Sheets`, 'check_circle');
+            if (serverSkippedDups > 0) {
+              await syncFromGoogleSheets({ silent: true });
+            } else {
+              setSyncStatus('ok', 'Synkad med Sheets');
+            }
+            const totalDups = csvDuplicateRemovedCount + serverSkippedDups;
+            const dupNote = totalDups > 0 ? ` (${totalDups} dubblett${totalDups === 1 ? '' : 'er'} borttagna)` : '';
+            showSnackbar(`Importerade ${serverImported} banktransaktioner till Sheets${dupNote}`, 'check_circle');
           }
         } else {
-          showSnackbar(`Importerade ${totalCount} transaktioner lokalt`, 'check_circle');
+          const dupNote = csvDuplicateRemovedCount > 0 ? ` (${csvDuplicateRemovedCount} dubblett${csvDuplicateRemovedCount === 1 ? '' : 'er'} borttagna)` : '';
+          showSnackbar(`Importerade ${totalCount} transaktioner lokalt${dupNote}`, 'check_circle');
         }
       } finally {
         btn.disabled = false;
