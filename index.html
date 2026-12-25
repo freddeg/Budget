@@ -2,7 +2,7 @@
 <html lang="sv" class="dark">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#0f172a" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -34,8 +34,8 @@
     };
   </script>
   <style>
-    html { -webkit-tap-highlight-color: transparent; scroll-behavior: smooth; }
-    body { background-color: #0f172a; color: #f8fafc; overscroll-behavior-y: contain; }
+    html { -webkit-tap-highlight-color: transparent; scroll-behavior: smooth; touch-action: pan-x pan-y; }
+    body { background-color: #0f172a; color: #f8fafc; overscroll-behavior-y: contain; touch-action: pan-x pan-y; }
     button, a, select, input, summary { touch-action: manipulation; }
     .no-scrollbar::-webkit-scrollbar { display: none; }
     .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
@@ -58,17 +58,17 @@
         </button>
       </div>
 
-      <div class="flex items-center gap-1.5 sm:gap-2">
-        <select id="yearSelect" class="bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs sm:text-sm font-medium focus:outline-none focus:border-sky-400"></select>
-        <button id="syncBtn" onclick="syncFromGoogleSheets({ openSettingsIfMissing: true })" title="Synka med Google Sheets" class="p-2 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-sky-400 transition">
-          <span id="syncBtnIcon" class="material-icons-round text-base">sync</span>
+      <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+        <select id="yearSelect" class="h-9 bg-slate-800 border border-slate-700 rounded-lg px-2.5 text-xs sm:text-sm font-medium focus:outline-none focus:border-sky-400 leading-none"></select>
+        <button id="syncBtn" onclick="syncFromGoogleSheets({ openSettingsIfMissing: true })" title="Synka med Google Sheets" aria-label="Synka med Google Sheets" class="h-9 w-9 inline-flex items-center justify-center rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-sky-400 transition shrink-0">
+          <span id="syncBtnIcon" class="material-icons-round text-[18px] leading-none">sync</span>
         </button>
-        <button onclick="openEntryModal()" class="hidden sm:inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-sky-500 hover:bg-sky-400 text-slate-950 font-semibold text-xs sm:text-sm transition">
-          <span class="material-icons-round text-base">add</span>
+        <button onclick="openEntryModal()" class="hidden sm:inline-flex h-9 items-center gap-1 px-3 rounded-lg bg-sky-500 hover:bg-sky-400 text-slate-950 font-semibold text-xs sm:text-sm transition shrink-0">
+          <span class="material-icons-round text-[18px] leading-none">add</span>
           <span>Ny post</span>
         </button>
-        <button onclick="openSettingsModal()" title="Inställningar" class="p-2 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 transition">
-          <span class="material-icons-round text-base">settings</span>
+        <button onclick="openSettingsModal()" title="Inställningar" aria-label="Inställningar" class="h-9 w-9 inline-flex items-center justify-center rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 transition shrink-0">
+          <span class="material-icons-round text-[18px] leading-none">settings</span>
         </button>
       </div>
     </div>
@@ -4281,6 +4281,9 @@
         }
       }, 180);
     });
+
+    // Förhindra oavsiktlig nyp-zoom på iOS Safari
+    document.addEventListener('gesturestart', e => e.preventDefault(), { passive: false });
 
     document.addEventListener('keydown', e => {
       if (e.key === 'Escape') closeAllModals();
