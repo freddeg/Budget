@@ -1134,6 +1134,7 @@
     let csvParsedRaw = null;
     let csvPreviewRows = [];
     let csvDuplicateRemovedCount = 0;
+    let csvIgnoredCount = 0;
     let donutChart = null;
     let barChart = null;
     const tabPieCharts = {};
@@ -3220,6 +3221,7 @@
       csvParsedRaw = null;
       csvPreviewRows = [];
       csvDuplicateRemovedCount = 0;
+      csvIgnoredCount = 0;
       document.getElementById('csvColumnConfig').classList.add('hidden');
       document.getElementById('csvPreviewWrap').innerHTML = '<div class="p-6 text-center text-xs text-slate-400">Ladda upp en Excel- eller CSV-fil (eller klistra in rader) för att förhandsgranska och kategorisera transaktioner.</div>';
       document.getElementById('csvSummaryText').textContent = '0 rader markerade';
@@ -3671,6 +3673,17 @@
       return t1.some(a => t2.some(b => a === b || (a.length >= 4 && b.length >= 4 && (a.includes(b) || b.includes(a)))));
     }
 
+    function shouldIgnoreBankTransaction(desc, amount) {
+      const d = String(desc || '').toLowerCase();
+      const absAmt = Math.round(Math.abs(Number(amount) || 0));
+      if (!d.includes('swish')) return false;
+      // Swish till Fredrik/Fredrika på 569 eller 669 kr (registreras som Mobiltelefon)
+      if (d.includes('fredrik') && (absAmt === 569 || absAmt === 669)) return true;
+      // Swish till Felicia över 2 000 kr (bensin och annat)
+      if (d.includes('felicia') && absAmt > 2000) return true;
+      return false;
+    }
+
     function extractEmbeddedPurchaseDate(desc, bookingDate) {
       const m = String(desc || '').trim().match(/^(\d{4}-\d{2}-\d{2})\b/);
       if (!m) return '';
@@ -3761,12 +3774,17 @@
       const catOpts = getAllCategoryOptionsForYear(selectedYear);
 
       const candidates = [];
+      csvIgnoredCount = 0;
       csvParsedRaw.dataRows.forEach((cols, idx) => {
         const bookingDate = normalizeBankDate(cols[dCol]);
         const desc = String(cols[tCol] ?? '').trim();
         const rawAmt = parseSwedishAmount(cols[aCol]);
         if (!desc || isNaN(rawAmt) || rawAmt === 0) return;
         if (onlyExpenses && rawAmt > 0) return;
+        if (shouldIgnoreBankTransaction(desc, rawAmt)) {
+          csvIgnoredCount++;
+          return;
+        }
 
         // Skandiabanken lägger ofta verkligt köpdatum först i beskrivningen ("2026-11-24 MAXI ICA...")
         // medan datumkolumnen är senare bokföringsdag. Använd verkligt köpdatum så köp hamnar i rätt månad!
@@ -3815,8 +3833,9 @@
 
       const wrap = document.getElementById('csvPreviewWrap');
       if (!csvPreviewRows.length) {
-        wrap.innerHTML = csvDuplicateRemovedCount > 0
-          ? `<div class="p-6 text-center text-xs text-emerald-400">Alla ${csvDuplicateRemovedCount} transaktioner i filen fanns redan i loggen och togs bort automatiskt.</div>`
+        const skippedTotal = csvDuplicateRemovedCount + csvIgnoredCount;
+        wrap.innerHTML = skippedTotal > 0
+          ? `<div class="p-6 text-center text-xs text-emerald-400">Alla ${skippedTotal} transaktioner i filen hoppades över automatiskt (${csvDuplicateRemovedCount} dubbletter, ${csvIgnoredCount} ignorerade Swish).</div>`
           : '<div class="p-6 text-center text-xs text-slate-400">Inga transaktioner hittades med valda kolumner/filter.</div>';
         updateCsvSummary();
         return;
@@ -3859,10 +3878,11 @@
     function updateCsvSummary() {
       const selected = csvPreviewRows.filter(r => r.checked);
       const sum = selected.reduce((acc, r) => acc + r.amount, 0);
-      const dupSuffix = csvDuplicateRemovedCount > 0
-        ? ` · ${csvDuplicateRemovedCount} dubblett${csvDuplicateRemovedCount === 1 ? '' : 'er'} borttagna`
-        : '';
-      document.getElementById('csvSummaryText').textContent = `${selected.length} av ${csvPreviewRows.length} rader markerade · Totalt ${formatKr(sum)}${dupSuffix}`;
+      const notes = [];
+      if (csvDuplicateRemovedCount > 0) notes.push(`${csvDuplicateRemovedCount} dubblett${csvDuplicateRemovedCount === 1 ? '' : 'er'} borttagna`);
+      if (csvIgnoredCount > 0) notes.push(`${csvIgnoredCount} Swish bortfiltrerad${csvIgnoredCount === 1 ? '' : 'e'}`);
+      const suffix = notes.length ? ` · ${notes.join(' · ')}` : '';
+      document.getElementById('csvSummaryText').textContent = `${selected.length} av ${csvPreviewRows.length} rader markerade · Totalt ${formatKr(sum)}${suffix}`;
       document.getElementById('csvImportSubmitBtn').disabled = selected.length === 0;
     }
 
