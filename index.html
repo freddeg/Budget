@@ -2963,21 +2963,76 @@
       return '';
     }
 
-    function guessCategoryForTransaction(desc, amount) {
+    function guessCategoryForTransaction(desc, amount, catOpts = []) {
       const d = String(desc || '').toLowerCase();
-      if (amount > 0 && (d.includes('lön') || d.includes('salary'))) return { sheet: 'Privatekonomi', category: 'Lön' };
-      if (d.includes('foodora') || d.includes('wolt') || d.includes('uber eats') || d.includes('max ') || d.includes('mcdonalds')) return { sheet: 'Privatekonomi', category: 'Hämtmat (Foodora / Wolt)' };
-      if (d.includes('ica') || d.includes('coop') || d.includes('willys') || d.includes('hemköp') || d.includes('lidl') || d.includes('city gross') || d.includes('mathem')) return { sheet: 'Privatekonomi', category: 'Mat & dagligvaror' };
-      if (d.includes('hyra') || d.includes('bostad') || d.includes('brf') || d.includes('heimstaden') || d.includes('riksbyggen') || d.includes('hsb')) return { sheet: 'Privatekonomi', category: 'Hyra / avgift' };
-      if (d.includes('vattenfall') || d.includes('e.on') || d.includes('ellevio') || d.includes('fortum') || d.includes('tibber') || d.includes('greenely')) return { sheet: 'Privatekonomi', category: 'El' };
-      if (d.includes('telia') || d.includes('tele2') || d.includes('telenor') || d.includes('bredband')) return { sheet: 'Abonnemang', category: 'Bredband' };
-      if (d.includes('netflix') || d.includes('viaplay') || d.includes('disney') || d.includes('hbo')) return { sheet: 'Abonnemang', category: 'Streaming' };
-      if (d.includes('spotify') || d.includes('apple music')) return { sheet: 'Abonnemang', category: 'Musik' };
-      if (d.includes('bolt') || d.includes('uber') || d.includes('sl ') || d.includes('västtrafik') || d.includes('skånetrafiken') || d.includes('sj ')) return { sheet: 'Bil', category: 'Kollektivtrafik / taxi' };
-      if (d.includes('bilprovning') || d.includes('besikta')) return { sheet: 'Bil', category: 'Besiktning' };
-      if (d.includes('mekonomen') || d.includes('biltema') || d.includes('verkstad')) return { sheet: 'Bil', category: 'Service / reparation' };
-      if (d.includes('avanza') || d.includes('nordnet') || d.includes('lysa')) return { sheet: 'Privatekonomi', category: 'ISK / fonder' };
-      return { sheet: 'Privatekonomi', category: 'Övriga inköp' };
+      const absAmt = Math.round(Math.abs(Number(amount) || 0));
+
+      const pick = (sheet, names) => {
+        const sheetOpts = catOpts.filter(o => o.sheet === sheet);
+        for (const name of names) {
+          const nl = name.toLowerCase();
+          const exact = sheetOpts.find(o => o.category.toLowerCase() === nl);
+          if (exact) return { sheet: exact.sheet, category: exact.category };
+        }
+        for (const name of names) {
+          const nl = name.toLowerCase();
+          const partial = sheetOpts.find(o => o.category.toLowerCase().includes(nl));
+          if (partial) return { sheet: partial.sheet, category: partial.category };
+        }
+        return null;
+      };
+
+      if (amount > 0 && (d.includes('lön') || d.includes('salary'))) {
+        return pick('Privatekonomi', ['Lön efter skatt', 'Lön']) || { sheet: 'Privatekonomi', category: 'Övriga inkomster' };
+      }
+      if (d.includes('foodora') && absAmt === 69) {
+        return pick('Abonnemang', ['Foodora PRO']) || pick('Privatekonomi', ['Hämtmat (Foodora / Wolt)']);
+      }
+      if (d.includes('foodora') || d.includes('wolt') || d.includes('uber eats') || d.includes('max ') || d.includes('mcdonalds') || d.includes('kfc') || d.includes('pizzeria') || d.includes('taco bar')) {
+        return pick('Privatekonomi', ['Hämtmat (Foodora / Wolt)', 'Hämtmat']);
+      }
+      if (d.includes('ica') || d.includes('coop') || d.includes('willys') || d.includes('hemköp') || d.includes('lidl') || d.includes('city gross') || d.includes('mathem')) {
+        return pick('Privatekonomi', ['Mat & dagligvaror', 'Mat']);
+      }
+      if (d.includes('hyra') || d.includes('bostad') || d.includes('brf') || d.includes('heimstaden') || d.includes('riksbyggen') || d.includes('hsb') || d.includes('skiftinge')) {
+        return pick('Privatekonomi', ['Hyra / bolåneränta', 'Hyra / avgift', 'Hyra']);
+      }
+      if (d.includes('vattenfall') || d.includes('e.on') || d.includes('ellevio') || d.includes('fortum') || d.includes('tibber') || d.includes('greenely') || d.includes('energi')) {
+        return pick('Privatekonomi', ['El / uppvärmning', 'El']);
+      }
+      if (d.includes('bahnhof') || d.includes('bredband')) {
+        return pick('Abonnemang', ['Bredband']);
+      }
+      if (d.includes('tele2') || d.includes('telia') || d.includes('telenor') || d.includes('hallon') || d.includes('vimla')) {
+        return pick('Abonnemang', ['Mobiltelefon', 'Bredband']);
+      }
+      if (d.includes('viaplay')) return pick('Abonnemang', ['Viaplay', 'Streaming']);
+      if (d.includes('netflix')) return pick('Abonnemang', ['Netflix', 'Streaming']);
+      if (d.includes('spotify') || d.includes('apple music')) return pick('Abonnemang', ['Spotify', 'Musik']);
+      if (d.includes('youtube') || (d.includes('wl*google') && absAmt === 309)) return pick('Abonnemang', ['Youtube', 'Streaming']);
+      if (d.includes('icloud') || d.includes('apple.com/bill')) return pick('Abonnemang', ['ICloud']);
+      if (d.includes('nabu casa')) return pick('Abonnemang', ['Home Assistant Link']);
+      if (d.includes('socialdem')) return pick('Abonnemang', ['Socialdemokraterna']);
+      if (d.includes('amazon prime')) return pick('Abonnemang', ['Amazon Prime']);
+      if (d.includes('gemini')) return pick('Abonnemang', ['Gemini Pro']);
+      if (d.includes('disney') || d.includes('hbo')) return pick('Abonnemang', ['Streaming']);
+      if (d.includes('bolt') || d.includes('uber') || d.includes('sl ') || d.includes('västtrafik') || d.includes('skånetrafiken') || d.includes('sj ')) {
+        return pick('Bil', ['Kollektivtrafik / taxi']);
+      }
+      if (d.includes('apcoa') || d.includes('easypark') || d.includes('parkering') || d.includes('garage')) {
+        return pick('Bil', ['Parkering / garage']);
+      }
+      if (d.includes('ok detaljhandel') || d.includes('okq8') || d.includes('circle k') || d.includes('preem') || d.includes('st1') || d.includes('ingo')) {
+        return pick('Bil', ['Bränsle / laddning']);
+      }
+      if (d.includes('iwash') || d.includes('biltvätt')) return pick('Bil', ['Bil Tvätt']);
+      if (d.includes('bilprovning') || d.includes('besikta')) return pick('Bil', ['Besiktning']);
+      if (d.includes('mekonomen') || d.includes('biltema') || d.includes('verkstad')) return pick('Bil', ['Service / reparation']);
+      if (d.includes('herrklubben') || d.includes('gubb')) return pick('Privatekonomi', ['Gubb gänget']);
+      if (d.includes('avanza') || d.includes('nordnet') || d.includes('lysa')) {
+        return pick('Privatekonomi', ['Långsiktigt sparande', 'ISK / fonder', 'Buffertsparande']);
+      }
+      return pick('Privatekonomi', ['Övriga inköp']) || { sheet: 'Privatekonomi', category: 'Övriga inköp' };
     }
 
     function handleCsvFileUpload(e) {
@@ -3343,10 +3398,16 @@
         if (onlyExpenses && rawAmt > 0) return;
 
         // Matcha budgetår & månad från datum (tar hänsyn till brytdag & decemberlön)
-        const guessed = guessCategoryForTransaction(desc, rawAmt);
-        const exactMatch = catOpts.find(o => o.sheet === guessed.sheet && o.category.toLowerCase() === guessed.category.toLowerCase());
-        const fallbackOpt = catOpts[0] || { sheet: 'Privatekonomi', category: 'Övriga inköp' };
-        const chosen = exactMatch || fallbackOpt;
+        const guessed = guessCategoryForTransaction(desc, rawAmt, catOpts);
+        const exactMatch = guessed
+          ? catOpts.find(o => o.sheet === guessed.sheet && o.category.toLowerCase() === guessed.category.toLowerCase())
+          : null;
+        const defaultExpenseOpt =
+          catOpts.find(o => o.sheet === 'Privatekonomi' && o.category.toLowerCase() === 'övriga inköp') ||
+          catOpts.find(o => !isSalaryCategory(o.sheet, o.category, selectedYear)) ||
+          catOpts[0] ||
+          { sheet: 'Privatekonomi', category: 'Övriga inköp' };
+        const chosen = exactMatch || defaultExpenseOpt;
         const isSal = isSalaryCategory(chosen.sheet, chosen.category, selectedYear);
 
         let dateStr = normalizedDate;
