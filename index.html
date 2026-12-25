@@ -2991,7 +2991,22 @@
       if (d.includes('foodora') || d.includes('wolt') || d.includes('uber eats') || d.includes('max ') || d.includes('mcdonalds') || d.includes('kfc') || d.includes('pizzeria') || d.includes('taco bar')) {
         return pick('Privatekonomi', ['Hämtmat (Foodora / Wolt)', 'Hämtmat']);
       }
-      if (d.includes('ica') || d.includes('coop') || d.includes('willys') || d.includes('hemköp') || d.includes('lidl') || d.includes('city gross') || d.includes('mathem')) {
+      if (
+        /\bica\b/.test(d) ||
+        /\bcoop\b/.test(d) ||
+        /\bwilly:?s\b/.test(d) ||
+        /\bhemk.{0,2}p\b/.test(d) ||
+        d.includes('hemköp') ||
+        d.includes('hemkop') ||
+        d.includes('willys') ||
+        d.includes('stora coop') ||
+        d.includes('maxi ica') ||
+        d.includes('ica maxi') ||
+        d.includes('lidl') ||
+        d.includes('city gross') ||
+        d.includes('mathem') ||
+        /\btempo\b/.test(d)
+      ) {
         return pick('Privatekonomi', ['Mat & dagligvaror', 'Mat']);
       }
       if (d.includes('hyra') || d.includes('bostad') || d.includes('brf') || d.includes('heimstaden') || d.includes('riksbyggen') || d.includes('hsb') || d.includes('skiftinge')) {
@@ -3315,6 +3330,14 @@
       return t1.some(a => t2.some(b => a === b || (a.length >= 4 && b.length >= 4 && (a.includes(b) || b.includes(a)))));
     }
 
+    function extractEmbeddedPurchaseDate(desc, bookingDate) {
+      const m = String(desc || '').trim().match(/^(\d{4}-\d{2}-\d{2})\b/);
+      if (!m) return '';
+      const embedded = m[1];
+      if (!bookingDate) return embedded;
+      return daysBetweenIsoDates(embedded, bookingDate) <= 10 ? embedded : '';
+    }
+
     function filterOutCsvDuplicates(candidates) {
       const pool = [];
       Object.values(appLogs || {}).forEach(yearLogs => {
@@ -3339,10 +3362,17 @@
 
       const isDup = new Array(candidates.length).fill(false);
 
-      // Pass 1: Exakt träff (samma datum, samma belopp, samma normaliserade beskrivning)
+      // Pass 1: Exakt träff (samma datum, samma belopp, samma normaliserade beskrivning;
+      // eller identisk datumstämplad korttext inom ±5 dagar för äldre Skandia-importer)
       candidates.forEach((row, i) => {
         const normV = normalizeVendorText(row.vendor);
-        const match = pool.find(p => !p.used && p.amount === row.amount && p.date === row.date && p.normVendor === normV);
+        const hasDatePrefix = /^\d{4} \d{2} \d{2}\b/.test(normV);
+        const match = pool.find(p =>
+          !p.used &&
+          p.amount === row.amount &&
+          p.normVendor === normV &&
+          (p.date === row.date || (hasDatePrefix && daysBetweenIsoDates(p.date, row.date) <= 5))
+        );
         if (match) {
           match.used = true;
           isDup[i] = true;
@@ -3391,11 +3421,15 @@
 
       const candidates = [];
       csvParsedRaw.dataRows.forEach((cols, idx) => {
-        const normalizedDate = normalizeBankDate(cols[dCol]);
+        const bookingDate = normalizeBankDate(cols[dCol]);
         const desc = String(cols[tCol] ?? '').trim();
         const rawAmt = parseSwedishAmount(cols[aCol]);
         if (!desc || isNaN(rawAmt) || rawAmt === 0) return;
         if (onlyExpenses && rawAmt > 0) return;
+
+        // Skandiabanken lägger ofta verkligt köpdatum först i beskrivningen ("2026-11-24 MAXI ICA...")
+        // medan datumkolumnen är senare bokföringsdag. Använd verkligt köpdatum så köp hamnar i rätt månad!
+        const effectiveDate = extractEmbeddedPurchaseDate(desc, bookingDate) || bookingDate;
 
         // Matcha budgetår & månad från datum (tar hänsyn till brytdag & decemberlön)
         const guessed = guessCategoryForTransaction(desc, rawAmt, catOpts);
@@ -3410,11 +3444,11 @@
         const chosen = exactMatch || defaultExpenseOpt;
         const isSal = isSalaryCategory(chosen.sheet, chosen.category, selectedYear);
 
-        let dateStr = normalizedDate;
+        let dateStr = effectiveDate;
         let month = selectedMonth === 'ALL' ? getBudgetPeriodForDate(new Date(), isSal).month : selectedMonth;
         let targetYear = selectedYear;
-        if (normalizedDate) {
-          const period = getBudgetPeriodForDate(normalizedDate, isSal);
+        if (effectiveDate) {
+          const period = getBudgetPeriodForDate(effectiveDate, isSal);
           month = period.month;
           if (availableYears.includes(period.year)) targetYear = period.year;
         } else {
