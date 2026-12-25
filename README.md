@@ -72,6 +72,7 @@ const SPREADSHEET_IDS = {
 - **Redigera & ta bort loggposter:** Ändra eller ångra poster i *Logg*-fliken eller detaljvyn – beloppet justeras automatiskt i motsvarande månadscell i Sheets.
 - **Sök & filter i Logg:** Filtrera på fritext, flik och källa (`Webapp`, `Gmail`, `CSV`, `Sheets`).
 - **Automatisk & manuell Gmail-import:** Stöder bl.a. **Foodora, Wolt, Uber (taxi), Bolt, Bahnhof, Google Play, Nabu Casa, Carspect, Klarna, Amazon.se** samt egna regler i fliken **`Regler`**. Deduplicerar via meddelande-ID, hämtar aktuell EUR→SEK-kurs och kan även köras direkt via knappen **Hämta Gmail-kvitton**.
+- **Swish-flik & mottagaröversikt:** Egen flik och kategori (`Swish`) som automatiskt grupperar alla Swish-betalningar per mottagare med ringdiagram, sökfunktion och mottagarfilter.
 - **Bankimport (Excel & CSV):** Ladda upp kontoutdrag (`.xlsx`, `.xls`, `.csv`) eller klistra in rader direkt från svenska banker (bl.a. Skandiabanken, Swedbank, SEB, Handelsbanken, Nordea m.fl.), granska auto-kategorisering och importera i en batch – dubbletter mot befintliga loggposter (både tidigare bankimporter, manuella poster och Gmail-kvitton) tas bort automatiskt.
 
 ### Robusthet & säkerhet
