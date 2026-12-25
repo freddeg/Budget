@@ -3387,6 +3387,12 @@
       if (d.includes('avanza') || d.includes('nordnet') || d.includes('lysa')) {
         return pick('Privatekonomi', ['Långsiktigt sparande', 'ISK / fonder', 'Buffertsparande']);
       }
+      if (d.includes('zalando') || d.includes('adidas') || d.includes('h&m') || d.includes('stadium') || d.includes('intersport') || d.includes('xxl ') || d.includes('dressmann') || d.includes('jack & jones')) {
+        return pick('Privatekonomi', ['Kläder & shopping', 'Kläder & skor']);
+      }
+      if (d.includes('mattadirekt')) {
+        return pick('Privatekonomi', ['Presenter / gåvor']);
+      }
       if (d.includes('swish')) {
         return pick('Privatekonomi', ['Swish', 'Övriga inköp']);
       }
