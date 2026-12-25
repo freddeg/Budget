@@ -1414,9 +1414,19 @@ function copyMonthEntries(year, payload) {
   return { copiedCells, sourceMonth, targetMonths };
 }
 
+function shouldIgnoreBankTransaction_(vendor, amount) {
+  const d = String(vendor || "").toLowerCase();
+  const absAmt = Math.round(Math.abs(Number(amount) || 0));
+  if (!d.includes("swish")) return false;
+  if (d.includes("fredrik") && (absAmt === 569 || absAmt === 669)) return true;
+  if (d.includes("felicia") && absAmt > 2000) return true;
+  return false;
+}
+
 /**
  * Importerar en batch med transaktioner (t.ex. från bank-CSV) i ett svep.
- * Tar automatiskt bort dubbletter mot befintliga poster i Logg (både CSV och Gmail/Webapp).
+ * Tar automatiskt bort dubbletter mot befintliga poster i Logg (både CSV och Gmail/Webapp)
+ * samt ignorerade Swish-regler.
  */
 function batchImportEntries(year, entries) {
   if (!Array.isArray(entries) || !entries.length) {
@@ -1430,7 +1440,9 @@ function batchImportEntries(year, entries) {
 
   const ss = openSpreadsheetSafe(id, year);
   const existingLogs = readLogData(ss);
-  const deduped = filterOutDuplicateEntries_(existingLogs, entries);
+  const allowedEntries = entries.filter(e => !shouldIgnoreBankTransaction_(e.vendor, e.amount));
+  const ignoredCount = entries.length - allowedEntries.length;
+  const deduped = filterOutDuplicateEntries_(existingLogs, allowedEntries);
 
   const aggregated = {};
   const logRows = [];
